@@ -1,0 +1,2086 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/icon.svg" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#d9edf6" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="おじさん構文" />
+<meta name="description" content="普通の文章を、絵文字たっぷりのおじさん構文に変換するPWA" />
+<title>おじさん構文メーカー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#d9edf6;
+    --bg-dot:#bcdff0;
+    --card:#ffffff;
+    --ink:#17324a;
+    --ink-soft:#4c6a82;
+    --line:#17324a;
+    --green:#1db954;
+    --green-dark:#0e8a3e;
+    --bubble:#b9f0c9;
+    --chat:#a8d8ea;
+    --chat-dot:#94cbe2;
+    --yellow:#ffd23f;
+    --pink:#ff6b9d;
+    --orange:#ff8c42;
+    --field:#f2f9fc;
+    --shadow:6px 6px 0 rgba(23,50,74,.9);
+    --shadow-sm:3px 3px 0 rgba(23,50,74,.9);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d2233;
+      --bg-dot:#14334a;
+      --card:#16334a;
+      --ink:#eef7fc;
+      --ink-soft:#a9c6d8;
+      --line:#eef7fc;
+      --bubble:#14532d;
+      --chat:#123a52;
+      --chat-dot:#1a4a68;
+      --field:#0f2c42;
+      --shadow:6px 6px 0 rgba(0,0,0,.55);
+      --shadow-sm:3px 3px 0 rgba(0,0,0,.55);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(var(--bg-dot) 2.2px, transparent 2.3px) 0 0/26px 26px,
+      var(--bg);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;min-height:44px}
+  :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+
+  /* ---------- marquee ---------- */
+  .marquee{
+    overflow:hidden;background:var(--yellow);color:#17324a;
+    border-bottom:3px solid #17324a;
+    font-weight:800;font-size:.92rem;letter-spacing:.04em;
+    padding:.45rem 0;white-space:nowrap;
+  }
+  .marquee-track{display:inline-block;animation:slide 26s linear infinite;will-change:transform}
+  .marquee-track span{margin:0 1.1rem}
+  @keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){
+    .marquee-track{animation:none}
+    .bubble.pop{animation:none}
+    .meter-fill{transition:none}
+  }
+
+  .wrap{max-width:1080px;margin:0 auto;padding:1.1rem 1rem 2.6rem}
+  .lead{
+    font-size:clamp(1.25rem,4.5vw,1.7rem);font-weight:800;line-height:1.45;
+    margin:.4rem 0 .3rem;text-wrap:balance;
+  }
+  .lead .hl{background:linear-gradient(transparent 58%,var(--yellow) 58%);padding:0 .1em}
+  @media (prefers-color-scheme:dark){.lead .hl{background:linear-gradient(transparent 58%,#8a6d00 58%)}}
+  .sub{margin:0 0 1.1rem;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1.2rem}
+  .col-in,.col-out{min-width:0}
+  @media (min-width:880px){
+    .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+    .col-out{position:sticky;top:1rem}
+  }
+  .card{
+    background:var(--card);border:3px solid var(--line);border-radius:22px;
+    box-shadow:var(--shadow);padding:1.1rem;
+  }
+  .card + .card{margin-top:1.2rem}
+  .card h2{font-size:1.02rem;margin:0 0 .8rem;display:flex;align-items:center;gap:.5rem}
+  .step{
+    flex:none;width:1.7rem;height:1.7rem;border-radius:50%;
+    background:var(--pink);color:#fff;border:2.5px solid var(--line);
+    display:grid;place-items:center;font-size:.95rem;font-weight:800;
+  }
+
+  textarea{
+    width:100%;min-height:7.2rem;resize:vertical;
+    background:var(--field);border:2.5px solid var(--line);border-radius:16px;
+    padding:.85rem .95rem;font-size:1.05rem;line-height:1.6;font-weight:700;
+  }
+  textarea::placeholder{color:var(--ink-soft);opacity:.75}
+  .input-meta{display:flex;justify-content:space-between;align-items:center;margin-top:.45rem;gap:.6rem}
+  .count{color:var(--ink-soft);font-size:.82rem;font-weight:700}
+  .clear-btn{
+    background:none;border:none;color:var(--ink-soft);font-weight:800;
+    min-height:36px;padding:.2rem .5rem;text-decoration:underline;text-underline-offset:3px;
+  }
+  .examples{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
+  .chip{
+    background:var(--field);border:2px solid var(--line);border-radius:999px;
+    padding:.42rem .85rem;font-weight:700;font-size:.88rem;min-height:40px;
+    max-width:100%;overflow-wrap:anywhere;text-align:left;
+    box-shadow:var(--shadow-sm);transition:transform .08s;
+  }
+  .chip:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(23,50,74,.9)}
+
+  /* ---------- density segmented ---------- */
+  .density{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+  .density button{min-width:0;
+    border:2.5px solid var(--line);border-radius:16px;background:var(--field);
+    padding:.65rem .3rem .55rem;font-weight:800;line-height:1.25;
+    box-shadow:var(--shadow-sm);transition:transform .08s,background .12s;
+  }
+  .density button small{display:block;font-weight:700;font-size:.72rem;color:var(--ink-soft);margin-top:.15rem}
+  .density button[aria-pressed="true"]{background:var(--yellow);color:#17324a;transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(23,50,74,.9)}
+  .density button[aria-pressed="true"] small{color:#5c4a00}
+  .density button[data-level="2"][aria-pressed="true"]{background:var(--pink);color:#fff}
+  .density button[data-level="2"][aria-pressed="true"] small{color:#ffe3ee}
+
+  /* ---------- sliders ---------- */
+  .slider-row{margin-top:1.05rem}
+  .slider-row:first-of-type{margin-top:.2rem}
+  .slider-head{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
+  .slider-head label{font-weight:800;font-size:.95rem}
+  .slider-val{font-weight:800;color:var(--green-dark);font-size:.9rem;white-space:nowrap}
+  @media (prefers-color-scheme:dark){.slider-val{color:#4ade80}}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:12px;border-radius:999px;border:2.5px solid var(--line);
+    background:linear-gradient(90deg,var(--green),var(--yellow),var(--pink));
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:30px;height:30px;border-radius:50%;
+    background:#fff;border:3px solid var(--line);margin-top:-11.5px;
+    box-shadow:2px 2px 0 rgba(23,50,74,.9);cursor:grab;
+  }
+  input[type="range"]::-moz-range-track{
+    height:12px;border-radius:999px;border:2.5px solid var(--line);
+    background:linear-gradient(90deg,var(--green),var(--yellow),var(--pink));
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:24px;height:24px;border-radius:50%;background:#fff;
+    border:3px solid var(--line);box-shadow:2px 2px 0 rgba(23,50,74,.9);cursor:grab;
+  }
+  .slider-ends{display:flex;justify-content:space-between;color:var(--ink-soft);font-size:.75rem;font-weight:700;margin-top:-.35rem}
+
+  .name-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:stretch;margin-top:.55rem}
+  .name-row>*{min-width:0}
+  @media (max-width:480px){.suffix button{padding:.4rem .55rem}}
+  .name-row input[type="text"]{
+    flex:1 1 9rem;min-width:0;background:var(--field);
+    border:2.5px solid var(--line);border-radius:14px;
+    padding:.6rem .85rem;font-weight:700;font-size:1rem;min-height:48px;
+  }
+  .suffix{display:flex;border:2.5px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .suffix button{
+    border:none;background:var(--field);font-weight:800;padding:.4rem .8rem;min-height:48px;
+  }
+  .suffix button + button{border-left:2px solid var(--line)}
+  .suffix button[aria-pressed="true"]{background:var(--yellow);color:#17324a}
+  .hint{color:var(--ink-soft);font-size:.82rem;font-weight:700;margin:.55rem 0 0;line-height:1.55}
+
+  .convert{
+    width:100%;margin-top:1.2rem;border:3px solid var(--line);border-radius:18px;
+    background:var(--green);color:#fff;font-size:1.18rem;font-weight:800;
+    padding:.95rem 1rem;box-shadow:var(--shadow);letter-spacing:.03em;
+    transition:transform .08s,box-shadow .08s;
+  }
+  .convert:active{transform:translate(4px,4px);box-shadow:2px 2px 0 rgba(23,50,74,.9)}
+  .convert:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ---------- output chat ---------- */
+  .chat{
+    background:
+      radial-gradient(var(--chat-dot) 2px,transparent 2.1px) 0 0/22px 22px,
+      var(--chat);
+    border:3px solid var(--line);border-radius:22px;box-shadow:var(--shadow);
+    padding:1.15rem .95rem 1.3rem;min-height:15rem;
+  }
+  .msg{display:flex;gap:.6rem;align-items:flex-start}
+  .avatar{
+    flex:none;width:3rem;height:3rem;border-radius:50%;
+    background:var(--yellow);border:2.5px solid var(--line);
+    display:grid;place-items:center;font-size:1.55rem;line-height:1;
+  }
+  .msg-main{flex:1;min-width:0}
+  .msg-name{font-size:.78rem;font-weight:800;color:var(--ink);opacity:.75;margin:.1rem 0 .3rem .2rem}
+  .bubble-wrap{display:flex;align-items:flex-end;gap:.45rem}
+  .bubble{
+    position:relative;background:var(--bubble);color:var(--ink);
+    border:2.5px solid var(--line);border-radius:18px;border-top-left-radius:4px;
+    padding:.85rem 1rem;font-size:1.06rem;font-weight:700;line-height:1.75;
+    white-space:pre-wrap;word-break:break-word;max-width:100%;
+    box-shadow:var(--shadow-sm);
+  }
+  @media (prefers-color-scheme:dark){.bubble{color:#eafff1}}
+  .bubble.pop{animation:pop .32s ease}
+  @keyframes pop{0%{transform:scale(.96) translateY(4px)}60%{transform:scale(1.015)}100%{transform:scale(1)}}
+  .bubble.empty{opacity:.75;font-size:.98rem}
+  .msg-time{flex:none;font-size:.72rem;font-weight:700;color:var(--ink);opacity:.65;padding-bottom:.25rem}
+
+  .meter{margin-top:1.15rem}
+  .meter-head{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
+  .meter-head .pct{font-size:1.35rem}
+  .meter-bar{
+    height:18px;border:2.5px solid var(--line);border-radius:999px;
+    background:var(--card);overflow:hidden;margin-top:.35rem;
+  }
+  .meter-fill{
+    height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,var(--green),var(--yellow) 55%,var(--orange) 78%,var(--pink));
+    transition:width .45s ease;
+  }
+  .meter-label{color:var(--ink-soft);font-weight:700;font-size:.85rem;margin-top:.35rem}
+  .stats{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+  .stat{
+    background:var(--card);border:2px solid var(--line);border-radius:999px;
+    padding:.32rem .8rem;font-size:.83rem;font-weight:800;box-shadow:var(--shadow-sm);
+  }
+  .actions{display:grid;grid-template-columns:1.25fr 1fr;gap:.7rem;margin-top:1.1rem}
+  .actions button{
+    border:3px solid var(--line);border-radius:16px;font-weight:800;font-size:1.02rem;
+    padding:.8rem .6rem;box-shadow:var(--shadow-sm);transition:transform .08s,box-shadow .08s;
+  }
+  .actions button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(23,50,74,.9)}
+  .copy-btn{background:var(--yellow);color:#17324a}
+  .copy-btn.done{background:var(--green);color:#fff}
+  .regen-btn{background:var(--card)}
+  .actions button:disabled{opacity:.45;cursor:not-allowed}
+  .note{margin:1rem .2rem 0;color:var(--ink-soft);font-size:.83rem;font-weight:700;line-height:1.6;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track" id="marqueeTrack"></div>
+</div>
+
+<main class="wrap">
+  <p class="lead">普通の文章が、たちまち<br /><span class="hl">おじさん構文</span>に変身するヨ〜😉✨</p>
+  <p class="sub">文章を入れて、濃さを選んで、ボタンを押すだけ。あとはおじさんにお任せ‼️</p>
+
+  <div class="grid">
+    <div class="col-in">
+      <section class="card" aria-labelledby="h-input">
+        <h2 id="h-input"><span class="step">1</span>元の文章を入れてネ</h2>
+        <label class="sr-only" for="inputText" style="position:absolute;left:-9999px">変換したい文章</label>
+        <textarea id="inputText" maxlength="300" placeholder="例：明日、釣りに行かない？">明日、釣りに行かない？楽しみだね。</textarea>
+        <div class="input-meta">
+          <span class="count"><span id="charCount">0</span> / 300文字</span>
+          <button type="button" class="clear-btn" id="clearBtn">消す</button>
+        </div>
+        <div class="examples" id="examples" aria-label="例文"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-density">
+        <h2 id="h-density"><span class="step">2</span>濃さを選んでネ</h2>
+        <div class="density" role="group" aria-label="おじさん構文の濃さ">
+          <button type="button" data-level="0" aria-pressed="false">軽め<small>ほんのり香る</small></button>
+          <button type="button" data-level="1" aria-pressed="true">通常<small>しっかりおじさん</small></button>
+          <button type="button" data-level="2" aria-pressed="false">限界突破<small>理性、崩壊</small></button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="emojiRange">絵文字の量</label>
+            <span class="slider-val" id="emojiVal"></span>
+          </div>
+          <input type="range" id="emojiRange" min="0" max="100" step="1" value="60" />
+          <div class="slider-ends"><span>なし</span><span>大洪水</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="kataRange">カタカナ率</label>
+            <span class="slider-val" id="kataVal"></span>
+          </div>
+          <input type="range" id="kataRange" min="0" max="100" step="1" value="75" />
+          <div class="slider-ends"><span>ひらがな語尾</span><span>語尾カタカナ統一</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="nameRange">相手の名前呼び</label>
+            <span class="slider-val" id="nameVal"></span>
+          </div>
+          <input type="range" id="nameRange" min="0" max="100" step="1" value="55" />
+          <div class="slider-ends"><span>呼ばない</span><span>冒頭＋締め</span></div>
+          <div class="name-row">
+            <label for="nameInput" style="position:absolute;left:-9999px">相手の名前（任意）</label>
+            <input type="text" id="nameInput" maxlength="12" placeholder="相手の名前（任意）例：ミサキ" autocomplete="off" />
+            <div class="suffix" role="group" aria-label="名前の呼び方">
+              <button type="button" data-suffix="チャン" aria-pressed="true">チャン</button>
+              <button type="button" data-suffix="さん" aria-pressed="false">さん</button>
+              <button type="button" data-suffix="" aria-pressed="false">そのまま</button>
+            </div>
+          </div>
+          <p class="hint">名前を入れると冒頭で「ミサキチャン、おはヨ〜☀️😃」みたいに呼んでくれるヨ。絵文字は話題に合わせて選ぶから、お風呂なら🛀、釣りなら🎣になるネ。結びも毎回変わるから「もう一回」を押してみて😉</p>
+        </div>
+
+        <button type="button" class="convert" id="convertBtn">おじさん構文に変換する‼️</button>
+      </section>
+    </div>
+
+    <div class="col-out">
+      <section class="chat" aria-labelledby="h-output">
+        <h2 id="h-output" style="position:absolute;left:-9999px">変換結果</h2>
+        <div class="msg">
+          <div class="avatar" aria-hidden="true">👴</div>
+          <div class="msg-main">
+            <p class="msg-name">おじさん</p>
+            <div class="bubble-wrap">
+              <div class="bubble" id="output" aria-live="polite"></div>
+              <span class="msg-time" id="msgTime"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="meter">
+          <div class="meter-head"><span>おじさん濃度</span><span class="pct" id="meterPct">0%</span></div>
+          <div class="meter-bar" role="img" aria-label="おじさん濃度メーター"><div class="meter-fill" id="meterFill"></div></div>
+          <p class="meter-label" id="meterLabel"></p>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="actions">
+          <button type="button" class="copy-btn" id="copyBtn">コピーする📋</button>
+          <button type="button" class="regen-btn" id="regenBtn">もう一回🎲</button>
+        </div>
+      </section>
+      <p class="note">変換はこのページの中だけで行われ、入力した文章が保存・送信されることはありません。</p>
+    </div>
+  </div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /*PURE_START*/
+  /* ---------- helpers ---------- */
+  function rand(n){ return Math.floor(Math.random()*n); }
+  function pick(arr){ return arr[rand(arr.length)]; }
+  function chance(p){ return Math.random() < p; }
+
+  /* カタカナ率は「頻度」ではなく統一スイッチ。
+     40以上なら語尾・挨拶・定型語をすべてカタカナに、未満ならすべてひらがなに寄せる。
+     文ごとにバラバラにならないことが自然さの土台。 */
+  function useKata(o){ return o.kata >= 40; }
+  function kataPick(o, kata, hira){ return useKata(o) ? kata : hira; }
+
+  /* 名前呼びは冒頭1回だけ。限界突破のときだけ締めでもう1回（チャ〜ンはここだけ）。 */
+  function nameCall(o, closing){
+    if(!o.name || o.nameFreq < 10) return "";
+    if(closing){
+      if(o.level !== 2 || o.nameFreq < 60) return "";
+      if(o.suffix === "チャン" && chance(0.6)) return o.name + "チャ〜ン";
+      if(o.suffix === "さん" && chance(0.4)) return o.name + "さ〜ん";
+    }
+    return o.name + o.suffix;
+  }
+
+  /* ---------- emoji: 文脈（話題）に合う絵文字を最優先する ---------- */
+  /* 話題辞書: [id, キーワード（語幹で照合し活用形も拾う）, 話題絵文字]
+     具体的な話題を前に、汎用的な動詞・感情を後ろに置く。
+     文末絵文字は「話題絵文字 → 補助の顔絵文字」の順で組み立て、
+     汎用の😊✨は話題が拾えないときの最後の手段にする。 */
+  var TOPICS = [
+    /* 行事 */
+    ["birthday",/誕生日|バースデー/,["🎂","🎉","🥳"]],
+    ["christmas",/クリスマス|サンタ/,["🎄","🎅","🎁"]],
+    ["newyear",/正月|お年玉|初詣|年越し|あけましておめでとう/,["🎍","🌅","⛩️"]],
+    ["fireworks",/花火/,["🎆","🎇","✨"]],
+    ["festival",/お祭|祭り|屋台|盆踊り/,["🏮","🎆","🍧"]],
+    ["wedding",/結婚|婚約|プロポーズ/,["💍","💐","💒"]],
+    ["valentine",/バレンタイン/,["🍫","💝","💕"]],
+    ["halloween",/ハロウィン/,["🎃","👻","🍬"]],
+    ["anniversary",/記念日/,["💐","🎉","💝"]],
+    ["pass",/合格|受かった|受かる|受かり/,["🌸","🎉","🏆"]],
+    ["entrance",/入学|入園|入社/,["🎒","🌸","✨"]],
+    ["graduation",/卒業/,["🎓","🌸","💐"]],
+    ["baby",/赤ちゃん|ベビー|出産|生まれた/,["👶","🍼","💕"]],
+    ["party",/パーティー|宴会|飲み会|打ち上げ|忘年会|新年会/,["🎉","🥳","🍻"]],
+    ["concert",/ライブ|コンサート|フェス|演奏会/,["🎤","🎵","🎸"]],
+    /* 食べ物・飲み物 */
+    ["sushi",/寿司|すし|鮨|回転寿司/,["🍣","🍵","😋"]],
+    ["sashimi",/刺身|お造り/,["🐟","🍣","🍶"]],
+    ["ramen",/ラーメン|らーめん|つけ麺/,["🍜","🥢","😋"]],
+    ["udon",/うどん|そば|蕎麦|そうめん/,["🍜","🥢","🍵"]],
+    ["yakiniku",/焼肉|焼き肉|焼き鳥/,["🥩","🔥","😋"]],
+    ["curry",/カレー/,["🍛","🥄","😋"]],
+    ["pasta",/パスタ|スパゲッティ|スパゲティ/,["🍝","🍅","🧀"]],
+    ["pizza",/ピザ/,["🍕","🧀","😋"]],
+    ["bread",/パン|トースト|サンドイッチ|クロワッサン/,["🍞","🥐","☕"]],
+    ["cake",/ケーキ|ショートケーキ|タルト/,["🍰","🧁","🍓"]],
+    ["ice",/アイス|ソフトクリーム|ジェラート|かき氷/,["🍨","🍦","🍧"]],
+    ["chocolate",/チョコ/,["🍫","💝","😋"]],
+    ["sweets",/お菓子|クッキー|プリン|ドーナツ|和菓子|団子|大福/,["🍪","🍮","🍩"]],
+    ["fruit",/果物|フルーツ|りんご|みかん|いちご|バナナ|ぶどう|メロン|すいか|スイカ|桃を|梨を/,["🍎","🍓","🍊"]],
+    ["vegetable",/野菜|サラダ|トマト|きゅうり|にんじん|キャベツ|ほうれん草/,["🥦","🥕","🥗"]],
+    ["egg",/卵|たまご|目玉焼き|オムライス|卵焼き/,["🥚","🍳","😋"]],
+    ["meat",/お肉|ステーキ|ハンバーグ|唐揚げ|牛肉|豚肉|鶏肉|生姜焼き/,["🍖","🥩","🔥"]],
+    ["seafood",/海鮮|牡蠣|エビ|蟹|カニ|イカ|タコ|貝|ホタテ|ウニ/,["🦐","🦀","🐙"]],
+    ["soup",/スープ|味噌汁|みそ汁|鍋|しゃぶしゃぶ|シチュー/,["🍲","🥘","😋"]],
+    ["onigiri",/おにぎり|おむすび/,["🍙","🍵","😋"]],
+    ["bento",/弁当/,["🍱","🍙","😋"]],
+    ["breakfast",/朝ごはん|朝食|朝ご飯|モーニング/,["🍳","🍞","☀️"]],
+    ["lunch",/ランチ|昼ごはん|昼食|昼ご飯/,["🍽️","☀️","😋"]],
+    ["dinner",/夕飯|夕食|晩ごはん|夜ごはん|晩御飯|夕ごはん/,["🍽️","🌙","😋"]],
+    ["rice",/ご飯|ごはん|ゴハン|白米|炊き立て|丼/,["🍚","🍙","😋"]],
+    ["beer",/ビール|生ビール/,["🍺","🍻","😆"]],
+    ["wine",/ワイン|シャンパン/,["🍷","🍇","🥂"]],
+    ["sake",/日本酒|熱燗|冷酒|純米/,["🍶","🍵","😌"]],
+    ["whiskey",/ウイスキー|ハイボール|焼酎|カクテル/,["🥃","🍸","😎"]],
+    ["coffee",/コーヒー|珈琲|カフェラテ|エスプレッソ/,["☕","🍰","😌"]],
+    ["tea",/お茶|緑茶|紅茶|抹茶|ほうじ茶/,["🍵","🫖","😌"]],
+    ["juice",/ジュース|コーラ|サイダー|炭酸|スムージー/,["🧃","🥤","🍊"]],
+    ["milk",/牛乳|ミルク|ヨーグルト|チーズ/,["🥛","🐄","🧀"]],
+    ["water",/水分|お水|水を飲|水筒|喉が渇|のどが渇/,["💧","🥤","😌"]],
+    ["alcohol",/お酒|一杯|飲みに行|飲もう|乾杯|酒場|居酒屋/,["🍺","🍶","🥂"]],
+    ["hungry",/お腹す|お腹がす|腹ペコ|はらぺこ|空腹|お腹空/,["🤤","🍚","🍜"]],
+    ["eat",/食べ|食事|いただきます|ごちそう|美味し|おいし|うまい|旨い/,["🍽️","😋","✨"]],
+    ["drinkverb",/飲ん|飲む|飲み|飲め|飲みたい/,["🥤","😊","✨"]],
+    /* 生活 */
+    ["onsen",/温泉|銭湯|露天/,["♨️","🛀","🫧"]],
+    ["bath",/風呂|入浴|湯船|お湯|バスタブ|さっぱりした/,["🛀","🫧","♨️"]],
+    ["shower",/シャワー/,["🚿","🫧","✨"]],
+    ["sleep",/寝る|寝た|寝て|寝よう|寝ます|寝ちゃ|睡眠|布団|お布団|おやすみ|オヤスミ|眠い|眠く|就寝|ベッド|昼寝/,["😴","💤","🌙","🛏️"]],
+    ["wake",/起き|起きた|目覚め|寝坊|早起き|目が覚め/,["☀️","⏰","😄"]],
+    ["clean",/掃除|片付け|片づけ|整理整頓|大掃除/,["🧹","✨","🪣"]],
+    ["laundry",/洗濯|洗い物|洗濯物/,["🧺","👕","☀️"]],
+    ["shopping",/買い物|ショッピング|買った|買う|買って|買わない|買おう|購入|セール|お買い得/,["🛍️","🛒","🎁"]],
+    ["cooking",/料理|作った|作る|作って|作ろう|手作り|レシピ|炒め|煮込/,["🍳","🥘","🔪"]],
+    ["trash",/ゴミ|ごみ/,["🗑️","🧹","✨"]],
+    ["toilet",/トイレ|お手洗い/,["🚽","🧻","✨"]],
+    ["toothbrush",/歯磨き|歯を磨/,["🪥","🦷","✨"]],
+    ["haircut",/美容院|美容室|髪を切|散髪|床屋|ヘアカット/,["💇","✂️","✨"]],
+    ["makeup",/化粧|メイク|口紅|マニキュア|ネイル|香水/,["💄","💅","✨"]],
+    ["movehouse",/引っ越し|引っ越|引越し|新居/,["📦","🏠","🚚"]],
+    ["repair",/修理|直した|直す|壊れ|故障/,["🔧","🛠️","💪"]],
+    ["garden",/庭|ガーデニング|植木|花壇|家庭菜園/,["🌱","🌷","☀️"]],
+    ["rest",/休ん|休む|休み|休日|のんびり|リラックス|ゆっくり休|ゆっくりして/,["🍵","😌","🍀"]],
+    ["home",/自宅|お家|家に帰|家へ帰|帰宅|ただいま/,["🏠","🚪","😌"]],
+    ["room",/部屋|リビング|台所|キッチン|寝室/,["🛋️","🏠","✨"]],
+    /* 体・健康 */
+    ["coldillness",/風邪|かぜをひ|咳|くしゃみ|鼻水|喉が痛|のどが痛|インフル/,["😷","🤧","🍵"]],
+    ["fever",/発熱|高熱|熱が|熱を出|熱っぽ|微熱/,["🤒","🌡️","🍵"]],
+    ["headache",/頭痛|頭が痛|偏頭痛/,["🤕","💊","🍵"]],
+    ["stomachache",/腹痛|お腹が痛|胃が痛|胃もたれ|下痢|便秘/,["🤢","💊","🍵"]],
+    ["hospital",/病院|入院|退院|診察|クリニック|通院/,["🏥","🩺","🍀"]],
+    ["medicine",/薬|処方|サプリ|漢方/,["💊","🍵","🍀"]],
+    ["dentist",/歯医者|歯が痛|虫歯|歯科|親知らず/,["🦷","🏥","😬"]],
+    ["eye",/目が|目を|目薬|眼鏡|メガネ|コンタクト|視力/,["👀","👓","✨"]],
+    ["backpain",/腰が痛|腰痛|肩こり|肩が痛|首が痛|関節|ぎっくり/,["💆","🩹","🍵"]],
+    ["muscle",/筋トレ|筋肉|ジム|トレーニング|腹筋|腕立て|スクワット/,["💪","🏋️","🔥"]],
+    ["diet",/ダイエット|痩せ|減量|体重/,["🥗","🏃","💪"]],
+    ["tired",/疲れ|疲れた|疲れる|ヘトヘト|くたくた|だるい|しんどい/,["🍵","🛋️","😌"]],
+    ["exercise",/運動|体操|ストレッチ|ヨガ|ピラティス/,["🏃","💪","🧘"]],
+    ["massage",/マッサージ|整体|揉ん|もみほぐし/,["💆","✨","😌"]],
+    ["injury",/怪我|けが|骨折|捻挫|絆創膏|火傷|やけど/,["🩹","🏥","🍀"]],
+    ["checkup",/血圧|健康診断|検診|血液検査/,["🩺","📋","🍀"]],
+    ["allergy",/花粉|アレルギー/,["🤧","🌸","😷"]],
+    ["pregnancy",/妊娠|妊婦|つわり/,["🤰","💕","🍀"]],
+    /* 天気・季節 */
+    ["typhoon",/台風|暴風/,["🌀","🌧️","☔"]],
+    ["thunder",/雷|落雷|稲妻/,["⚡","⛈️","😲"]],
+    ["rain",/雨|傘|梅雨|土砂降り|小雨/,["☔","🌧️","💧"]],
+    ["snow",/雪|吹雪|積も|雪だるま/,["❄️","☃️","⛄"]],
+    ["sunny",/晴れ|晴天|快晴|青空|日差し/,["☀️","🌈","😄"]],
+    ["cloudy",/曇り|曇っ|どんより/,["☁️","🍀","😊"]],
+    ["wind",/風が強|強風|風が吹|そよ風|風速|北風|南風/,["🌬️","🍃","☁️"]],
+    ["hot",/暑い|暑く|暑さ|猛暑|熱中症|蒸し暑/,["🥵","☀️","🧊"]],
+    ["coldweather",/寒い|寒く|寒さ|冷え込|凍え|冷える/,["🥶","🧣","❄️"]],
+    ["sakura",/桜|さくら|花見/,["🌸","🍡","🍶"]],
+    ["autumnleaves",/紅葉|もみじ|落ち葉/,["🍁","🍂","🍠"]],
+    ["spring",/春|新緑|春休み/,["🌷","🌸","☀️"]],
+    ["summer",/夏|海水浴|夏休み|向日葵|ひまわり/,["🏖️","🌻","🍧"]],
+    ["autumn",/秋|栗|さんま|秋刀魚|柿/,["🍂","🌰","🍁"]],
+    ["winter",/冬|こたつ|炬燵|みかん.*こたつ/,["⛄","🧣","🍲"]],
+    ["ski",/スキー|スノーボード|スケート/,["🎿","⛷️","❄️"]],
+    ["rainbow",/虹/,["🌈","☀️","✨"]],
+    ["star",/星空|星座|流れ星|星が綺麗|星がきれい/,["⭐","🌠","🌙"]],
+    ["moon",/満月|月明かり|お月様|月が綺麗|月がきれい|三日月/,["🌙","⭐","✨"]],
+    ["weather",/天気|気温|予報/,["☀️","🌈","😊"]],
+    /* 仕事・学校 */
+    ["meeting",/会議|ミーティング|打ち合わせ|打合せ/,["📊","💼","📝"]],
+    ["document",/資料|書類|報告書|レポート|プレゼン|企画書/,["📁","📄","📊"]],
+    ["email",/メール|LINE|ライン|メッセージ|返信|連絡/,["📧","💌","📱"]],
+    ["phone",/電話|通話|かけ直|着信/,["📞","📱","💬"]],
+    ["pc",/パソコン|コンピュータ|プログラミング|コード|キーボード/,["💻","⌨️","🖱️"]],
+    ["businesstrip",/出張/,["✈️","💼","🧳"]],
+    ["overtime",/残業|徹夜|夜勤|当直/,["🌙","💼","☕"]],
+    ["exam",/試験|テスト|受験|入試|資格/,["📝","✏️","💪"]],
+    ["study",/勉強|学習|宿題|復習|予習|暗記/,["📚","✏️","💪"]],
+    ["school",/学校|授業|クラス|先生|生徒|学生|大学|高校|中学/,["🏫","🎒","📚"]],
+    ["jobhunt",/就活|面接|転職|履歴書|内定/,["👔","💼","📄"]],
+    ["salary",/給料|給与|ボーナス|月給|年収/,["💰","💴","🎉"]],
+    ["promotion",/昇進|出世|昇格/,["🎉","💼","📈"]],
+    ["remote",/在宅|リモート|テレワーク/,["🏠","💻","☕"]],
+    ["deadline",/締め切り|締切|納期|期限|〆切/,["⏰","📅","💦"]],
+    ["work",/仕事|お仕事|職場|会社|上司|部下|同僚|働|業務|出勤|退勤/,["🏢","💼","👔"]],
+    /* 趣味 */
+    ["fishing",/釣り|釣れ|釣っ|釣行|ルアー|竿|仕掛け/,["🎣","🐟","🌊"]],
+    ["camp",/キャンプ|テント|焚き火|バーベキュー|BBQ|アウトドア/,["🏕️","🔥","🍖"]],
+    ["climb",/登山|山登り|ハイキング|山頂|トレッキング/,["⛰️","🥾","🎒"]],
+    ["photo",/写真|お写真|カメラ|撮影|撮っ|撮る|撮り|自撮り/,["📸","✨","😊"]],
+    ["karaoke",/カラオケ/,["🎤","🎵","😆"]],
+    ["guitar",/ギター|ベース|ドラム|バンド|ピアノ|バイオリン/,["🎸","🥁","🎵"]],
+    ["music",/音楽|歌|演奏|曲|メロディー|イヤホン|ヘッドホン/,["🎵","🎧","🎤"]],
+    ["movie",/映画|シネマ|ムービー/,["🎬","🍿","😆"]],
+    ["anime",/アニメ|漫画|マンガ|コミック/,["📺","📚","✨"]],
+    ["drama",/ドラマ|テレビ|番組|ニュース|バラエティ/,["📺","🍿","😆"]],
+    ["book",/読書|小説|本を|本が|本の|読ん|読む|読み|絵本/,["📖","📚","☕"]],
+    ["game",/ゲーム|ゲーミング|プレイ|攻略/,["🎮","🕹️","😆"]],
+    ["soccer",/サッカー|フットサル/,["⚽","🏃","🏆"]],
+    ["baseball",/野球|キャッチボール|ホームラン/,["⚾","🧢","🏆"]],
+    ["golf",/ゴルフ|打ちっぱなし/,["⛳","🏌️","☀️"]],
+    ["tennis",/テニス|バドミントン|卓球/,["🎾","🏸","🏓"]],
+    ["ballsport",/バスケ|バスケットボール|バレー|バレーボール|ラグビー/,["🏀","🏐","🏉"]],
+    ["swim",/泳|プール|水泳|ダイビング|サーフィン/,["🏊","💦","🌊"]],
+    ["run",/走っ|走る|走ろう|ランニング|ジョギング|マラソン/,["🏃","💨","💪"]],
+    ["dance",/ダンス|踊/,["💃","🕺","🎵"]],
+    ["art",/絵を|絵が|描い|描く|スケッチ|イラスト|水彩/,["🎨","🖌️","✨"]],
+    ["boardgame",/将棋|囲碁|チェス|麻雀|トランプ|花札|オセロ/,["🀄","♟️","🃏"]],
+    ["diy",/DIY|日曜大工|工作|手芸|編み物|裁縫/,["🔨","🧶","✂️"]],
+    ["flowershop",/生け花|フラワー|花束|ブーケ/,["💐","🌸","🌷"]],
+    /* 生き物 */
+    ["cat",/猫|ねこ|ネコ|にゃん/,["🐱","🐾","😻"]],
+    ["dog",/犬|いぬ|イヌ|わんこ|子犬/,["🐶","🐾","🦴"]],
+    ["bird",/鳥|小鳥|カラス|スズメ|鳩|フクロウ|インコ/,["🐦","🕊️","🌳"]],
+    ["fishcreature",/魚|さかな|金魚|熱帯魚|メダカ/,["🐟","🐠","🌊"]],
+    ["insect",/虫|蝶|ちょうちょ|セミ|カブトムシ|クワガタ|蜂|トンボ/,["🦋","🐛","🐝"]],
+    ["horse",/馬|うま|競馬|乗馬/,["🐴","🏇","🌿"]],
+    ["rabbit",/うさぎ|ウサギ|兎/,["🐰","🥕","🌸"]],
+    ["bear",/熊|くま|クマ|パンダ|コアラ/,["🐻","🐼","🐨"]],
+    ["frog",/蛙|カエル|かえる/,["🐸","🌧️","🌿"]],
+    ["turtle",/亀|カメ|かめ/,["🐢","🌊","🌿"]],
+    ["whale",/クジラ|鯨|イルカ|シャチ/,["🐳","🐬","🌊"]],
+    ["penguin",/ペンギン|アザラシ|ラッコ/,["🐧","❄️","🌊"]],
+    ["zoo",/動物園|水族館|ペット|動物/,["🦁","🐘","🐠"]],
+    /* 場所 */
+    ["sea",/海|海岸|砂浜|ビーチ|波|潮/,["🌊","🏖️","🐚"]],
+    ["mountain",/山|高原|峠/,["⛰️","🌲","☀️"]],
+    ["river",/川|河川|渓流|滝|湖畔/,["🏞️","💧","🌿"]],
+    ["park",/公園|広場|遊具|ベンチ/,["🌳","🛝","☀️"]],
+    ["forest",/森|森林|木々|林道/,["🌲","🌳","🍃"]],
+    ["lake",/湖|池|沼|ダム/,["🏞️","🦢","💧"]],
+    ["island",/島|離島|南国|リゾート/,["🏝️","🌺","🌊"]],
+    ["shop",/お店|コンビニ|スーパー|デパート|商店|店員|店に|店で/,["🏪","🛍️","🧺"]],
+    ["restaurant",/レストラン|食堂|カフェ|喫茶店|ファミレス/,["🍽️","☕","🍰"]],
+    ["library",/図書館|本屋|書店/,["📚","🏛️","☕"]],
+    ["city",/街|都会|繁華街|商店街|夜景/,["🏙️","🌃","✨"]],
+    ["countryside",/田舎|農村|畑|田んぼ|農家|収穫/,["🌾","🚜","☀️"]],
+    /* 移動 */
+    ["train",/電車|新幹線|地下鉄|駅|改札|ホーム/,["🚃","🚆","🚉"]],
+    ["bus",/バス|バス停/,["🚌","🚏","😊"]],
+    ["plane",/飛行機|フライト|空港|搭乗/,["✈️","🛫","🧳"]],
+    ["bike",/自転車|サイクリング|バイク|オートバイ|原付/,["🚲","🏍️","🌈"]],
+    ["taxi",/タクシー/,["🚕","🌃","😊"]],
+    ["ship",/船|フェリー|港|航海|クルーズ/,["⛴️","🚢","⚓"]],
+    ["car",/車|ドライブ|運転|駐車|高速道路/,["🚗","🌈","🛣️"]],
+    ["walk",/歩い|歩く|歩こ|散歩|ウォーキング|徒歩|散策/,["🚶","🌈","🌳"]],
+    ["travel",/旅行|観光|ホテル|旅館|旅に|旅へ|旅の/,["🧳","✈️","📸"]],
+    ["goout",/出かけ|お出かけ|外出|遊びに行|遊ぶ|遊ん|遊ぼう|遊び/,["🚶","🎉","🌈"]],
+    ["returnhome",/帰る|帰っ|帰ろう|帰り|帰宅/,["🏠","🚶","🌙"]],
+    ["arrive",/着いた|到着|着く|着い|到達/,["🏁","📍","😆"]],
+    ["depart",/出発|家を出|出かける時間/,["🚀","🚪","🌈"]],
+    ["go",/行く|行き|行っ|行こう|行かない|行って|行け|行った/,["🚶","🌈","😊"]],
+    ["come",/来る|来た|来て|来よう|来ない|迎えに|おいで/,["🚶","👋","😊"]],
+    /* 感情・状態・定型 */
+    ["thanks",/ありがとう|アリガトウ|感謝|助かった|助かりました/,["🙏","😊","✨"]],
+    ["apology",/ごめん|ゴメン|すみません|申し訳|謝り|謝っ/,["🙇","💦","🥺"]],
+    ["please",/お願い|おねがい|頼む|頼ん|頼みたい/,["🙏","🥺","🍀"]],
+    ["happy",/嬉しい|嬉しかっ|うれしい|幸せ|しあわせ|最高|やった|よかった|良かった/,["😆","✨","🎉"]],
+    ["fun",/楽し|たのし|タノシミ|ワクワク|わくわく|面白|おもしろ/,["😆","🎉","✨"]],
+    ["sad",/悲しい|悲しかっ|寂しい|さみしい|切ない|辛い|つらい|落ち込/,["😢","🥺","🌙"]],
+    ["angry",/怒っ|怒る|腹が立|イライラ|ムカつ/,["😤","💢","💦"]],
+    ["surprised",/驚い|驚く|びっくり|ビックリ|まさか|信じられない/,["😲","✨","💦"]],
+    ["laugh",/笑っ|笑う|笑え|大笑い/,["😂","🤣","😆"]],
+    ["cry",/泣い|泣く|泣け|涙|号泣/,["😭","💧","🥺"]],
+    ["busy",/忙しい|忙しく|バタバタ|慌ただ|予定がいっぱい/,["💦","🏃","📅"]],
+    ["free",/暇|ひま|退屈|手持ち無沙汰/,["🍵","😌","📱"]],
+    ["worry",/心配|不安|大丈夫|ダイジョウブ|気になる|体調/,["🥺","🍀","😊"]],
+    ["relief",/安心|ほっと|ホッと|無事|よかったね/,["😌","🍀","😊"]],
+    ["love",/大好き|好き|愛して|愛情|恋|会いたい|デート|ときめ/,["😍","💕","😉"]],
+    ["cute",/可愛い|かわいい|カワイイ|キュート|愛らしい/,["😍","💕","✨"]],
+    ["cool",/かっこいい|カッコイイ|イケメン|クール|格好いい/,["😎","✨","👍"]],
+    ["beautiful",/綺麗|きれい|キレイ|美しい|素敵|ステキ|すてき|おしゃれ/,["✨","🌹","😍"]],
+    ["great",/すごい|凄い|偉い|えらい|偉すぎ|立派|さすが|スゴイ/,["👏","😆","✨"]],
+    ["effort",/がんば|頑張|ガンバ|ファイト|応援|努力/,["💪","🔥","📣"]],
+    ["nervous",/緊張|ドキドキ|そわそわ|落ち着かない/,["😳","💦","💓"]],
+    ["embarrassed",/恥ずかし|照れ|照れる|赤面/,["😳","💕","💦"]],
+    ["hope",/希望|願い|願っ|夢が|夢を|叶え|叶っ|目標/,["🌠","🙏","✨"]],
+    ["think",/考え|悩ん|悩む|迷っ|思案/,["🤔","💭","🍵"]],
+    ["know",/知っ|知る|分かった|わかった|理解|なるほど/,["💡","😊","👍"]],
+    ["forget",/忘れ|忘れた|うっかり|ど忘れ/,["😅","💦","🙏"]],
+    ["remember",/覚え|思い出|思い出し|懐かしい/,["💡","✨","📸"]],
+    ["wait",/待っ|待つ|待って|待ち合わせ|待ち遠しい/,["⏳","😉","🍀"]],
+    ["hurry",/急い|急ぐ|急いで|遅れ|遅刻|間に合/,["🏃","💦","⏰"]],
+    ["win",/勝っ|勝つ|優勝|勝利|一位|1位|チャンピオン/,["🏆","🎉","🥇"]],
+    ["lose",/負け|負けた|敗北|失敗|ミス|しくじ/,["😢","💦","🍵"]],
+    ["start",/始ま|始め|スタート|開始|デビュー/,["🚀","✨","🎉"]],
+    ["finish",/終わっ|終わる|終了|完了|できた|出来た|達成/,["🏁","🎉","👏"]],
+    ["meet",/会う|会い|会っ|会おう|再会|顔を合/,["🤝","😊","☕"]],
+    ["talk",/話す|話し|話そう|話した|おしゃべり|相談|愚痴/,["💬","😊","☕"]],
+    ["write",/書く|書い|書いた|手紙|メモ|日記/,["✍️","💌","📝"]],
+    ["listen",/聞く|聞い|聞いた|聴く|聴い|耳を傾/,["👂","🎵","😊"]],
+    ["see",/見る|見た|見て|見よう|見ない|観る|観た|眺め|見つけ/,["👀","✨","😊"]],
+    ["help",/助け|手伝|サポート|協力|力にな/,["🤝","🍀","💪"]],
+    ["teach",/教え|教えて|習っ|習う|レッスン|指導/,["📚","✏️","😊"]],
+    /* お金・物 */
+    ["money",/お金|貯金|節約|値段|お値段|請求|支払い|家賃/,["💰","💴","👛"]],
+    ["present",/プレゼント|贈り物|ギフト|お土産|おみやげ|差し入れ/,["🎁","💐","🎀"]],
+    ["smartphone",/スマホ|携帯|スマートフォン|アプリ|充電/,["📱","🔋","✨"]],
+    ["watch",/時計|腕時計|アラーム|目覚まし/,["⌚","⏰","✨"]],
+    ["clothes",/服|洋服|シャツ|ワンピース|コート|帽子|靴|スニーカー|ジャケット/,["👕","👟","🧢"]],
+    ["key",/鍵|キー|ロック|合鍵/,["🔑","🚪","✨"]],
+    ["bag",/鞄|かばん|バッグ|リュック|財布|ポーチ/,["👜","🎒","👛"]],
+    ["flower",/花|バラ|ひまわり|チューリップ|紫陽花|あじさい|コスモス/,["🌸","💐","🌻"]],
+    ["ticket",/チケット|切符|入場券|予約|招待券/,["🎫","📅","✨"]],
+    ["ok",/了解|リョウカイ|承知|オッケー|OK/,["👍","😊","✨"]]
+  ];
+  var GENERIC_TOPICS = {eat:1,drinkverb:1,go:1,come:1,see:1,listen:1,talk:1,
+    write:1,meet:1,wait:1,hurry:1,think:1,know:1,forget:1,remember:1,help:1,
+    teach:1,start:1,finish:1,free:1,busy:1,relief:1,hope:1,arrive:1,depart:1,
+    goout:1,returnhome:1,weather:1};
+  function matchTopics(text){
+    var found = [];
+    for(var i = 0; i < TOPICS.length; i++){
+      if(TOPICS[i][1].test(text)) found.push(TOPICS[i]);
+    }
+    /* 具体的な話題を汎用動詞より前に（安定ソート） */
+    found = found.map(function(t, i){ return [GENERIC_TOPICS[t[0]] ? 1 : 0, i, t]; })
+      .sort(function(a, b){ return a[0] - b[0] || a[1] - b[1]; })
+      .map(function(x){ return x[2]; });
+    return found.slice(0, 3);
+  }
+  function shuffled(arr){
+    var a = arr.slice();
+    for(var i = a.length - 1; i > 0; i--){
+      var j = rand(i + 1), t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* 補助の顔絵文字。話題絵文字の後ろに添えるだけ */
+  var FACE_POOLS = {
+    thanks:["😊","🥰"], fun:["😆","😄"], cute:["😍","🥰"], love:["😉","😍"],
+    apology:["😅","🥺"], worry:["🥺","😊"], illness:["🥺","😊"], care:["😊","😌"],
+    rest:["😌","😊"], bath:["😌","😊"], sleep:["😴","😌"], fight:["😆","💪"],
+    sugoi:["😆","🤩"], great:["😆","🤩"], celebration:["🥳","😆"],
+    invitation:["😉","😆"], question:["😊","🤔"], work:["😊","😄"],
+    cold:["🥶","😊"], hot:["🥵","😊"], generic:["😊","😄","😉"]
+  };
+  function emojiUnits(kind, o){
+    switch(kind){
+      case "greetingMorning": return ["☀️","😃","🌈","✨"];
+      case "greetingDay":     return ["😄","🍀","☀️","✨"];
+      case "greetingEvening": return ["🌙","⭐","😊","✨"];
+      case "thanks":  return ["🙏","😊","✨"];
+      case "fun":     return ["😆","🎉","✨"];
+      case "music":   return ["🎵","🎧","😆"];
+      case "cold":    return ["🥶","🧣","❄️"];
+      case "hot":     return ["🥵","💦","🧊"];
+      case "care":    return ["🍀","😊","✨"];
+      case "rest":    return ["🍵","😌","🍀"];
+      case "illness": return ["😷","🍵","🥺"];
+      case "worry":   return ["🥺","🍀","😊"];
+      case "work":    return ["💼","🍵","😊"];
+      case "otsukare":return ["🍵","😊","✨"];
+      case "fight":   return ["💪","🔥","😆"];
+      case "sugoi":   return ["👏","😆","✨"];
+      case "great":   return ["👏","😆","✨"];
+      case "treat":   return ["🍽️","😎","✨"];
+      case "celebration": return ["🎉","🎂","🥳"];
+      case "fishing": return ["🎣","🐟","🌊"];
+      case "ramen":   return ["🍜","🥢","😋"];
+      case "food":    return ["🍽️","😋","✨"];
+      case "drink":   return ["🍺","🍶","😆"];
+      case "movie":   return ["🎬","🍿","😆"];
+      case "photo":   return ["📸","✨","😊"];
+      case "cute":    return ["😍","💕","✨"];
+      case "love":    return ["💕","😉","😍"];
+      case "apology": return ["🙇","💦","🥺"];
+      case "sleep":   return ["🌙","💤","😴","⭐"];
+      case "bath":    return ["🛀","🫧","♨️"];
+      case "weather": return ["☀️","🌈","😊"];
+      case "rain":    return ["☔","🌧️","🍀"];
+      case "ok":      return ["👍","😊","✨"];
+      case "invitation": return ["😉","✨","👍"];
+      case "question": return ["🤔","😊","🍀"];
+      case "closing": return ["😉","💕","✨"];
+      default:        return ["😊","✨","👍"];
+    }
+  }
+  function kindFor(text){
+    if(/ありがとう|アリガトウ|感謝|助かった/.test(text)) return "thanks";
+    if(/ごめん|ゴメン|すみません|申し訳/.test(text)) return "apology";
+    if(/おやすみ|オヤスミ|寝る|眠い|寝ます|寝よう|寝ちゃう/.test(text)) return "sleep";
+    if(/風呂|入浴|湯船|温泉|シャワー/.test(text)) return "bath";
+    if(/寒い|寒くない|冷える/.test(text)) return "cold";
+    if(/暑い|暑くない/.test(text)) return "hot";
+    if(/体調|風邪|熱が|痛い|具合|病院/.test(text)) return "illness";
+    if(/大丈夫|ダイジョウブ|心配/.test(text)) return "worry";
+    if(/無理しないで|ゆっくり休|休んで|休ん|ゆっくりして/.test(text)) return "rest";
+    if(/すごい|凄い|偉い|えらい|さすが/.test(text)) return "great";
+    if(/おめでとう|誕生日/.test(text)) return "celebration";
+    if(/がんば|頑張|ファイト/.test(text)) return "fight";
+    if(/可愛い|かわいい|カワイイ|素敵|ステキ|すてき/.test(text)) return "cute";
+    if(/好き|会いたい|デート/.test(text)) return "love";
+    if(/楽しかった|楽しい|楽しみ|嬉しい|嬉しかった|最高|良かった|よかった/.test(text)) return "fun";
+    if(/仕事|会議|残業|お疲れ|オツカレ|疲れ/.test(text)) return "work";
+    return "generic";
+  }
+
+  /* 同じ絵文字を1メッセージ内で繰り返さないための登録簿。
+     ‼️❓⁉️は句読点扱いで対象外。 */
+  /* ⏰⌚⏳⌨️（2300–23FF）や肌色・ZWJ連結も1つの絵文字として扱う。
+     ここで拾えない絵文字があると登録簿をすり抜けて重複する。 */
+  var EMOJI_TOKEN = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\u203C\u2049](?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])*(?:\u200D[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF](?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])*)*/gu;
+  function emojiTokens(s){ return s.match(EMOJI_TOKEN) || []; }
+  function emojiKey(token){ return token.replace(/\uFE0F/g, ""); }
+  function isPunctEmoji(token){ return /^(‼|❓|⁉)/.test(token); }
+  function claimEmoji(o, token){
+    if(isPunctEmoji(token)) return true;
+    if(!o._usedEmoji) o._usedEmoji = {};
+    var key = emojiKey(token);
+    if(o._usedEmoji[key]) return false;
+    o._usedEmoji[key] = true;
+    return true;
+  }
+  /* 候補文を評価しただけでは絵文字を登録しないための巻き戻し。
+     表示しない候補が🎣等を先取りすると、本文の文脈絵文字が消えてしまう。 */
+  function snapshotEmoji(o){
+    var snap = {}, used = o._usedEmoji || {};
+    Object.keys(used).forEach(function(k){ snap[k] = used[k]; });
+    return snap;
+  }
+  function restoreEmoji(o, snap){
+    /* snap自体を渡すと評価中の登録でsnapが汚染されるので必ずコピーする */
+    o._usedEmoji = snapshotEmoji({ _usedEmoji: snap });
+  }
+  /* テンプレート文に埋め込まれた絵文字も登録簿を通し、重複を取り除く */
+  function dedupeClaimed(o, s){
+    if(o.emoji < 5) return s;
+    return s.replace(EMOJI_TOKEN, function(token){
+      return claimEmoji(o, token) ? token : "";
+    });
+  }
+  /* 本文（入力文）の中の絵文字は最初の1回だけ残し、2回目以降は落とす。
+     入力の絵文字は登録簿に先行登録してあるので、挨拶・気遣い・結び側が
+     先に使ってしまうことはない。文末に付けた絵文字は登録済みでも残す
+     （入力に無い絵文字はここでは触らない）。 */
+  function dedupeBodyEmoji(o, s){
+    if(!o._inputEmojiAllowance) return s;
+    return s.replace(EMOJI_TOKEN, function(token){
+      if(isPunctEmoji(token)) return token;
+      var key = emojiKey(token);
+      if(o._inputEmojiAllowance[key]){
+        if(!o._inputEmojiSeen) o._inputEmojiSeen = {};
+        if(o._inputEmojiSeen[key]) return "";
+        o._inputEmojiSeen[key] = true;
+      }
+      return token;
+    });
+  }
+  /* 最終安全網: どの経路から来た絵文字でも、1メッセージ内で2回目は落とす。
+     候補が尽きたら絵文字を減らす方向に倒し、重複は絶対にさせない。
+     ‼️❓⁉️は句読点扱いで対象外。 */
+  function dedupeMessageEmoji(s){
+    var seen = {};
+    return s.replace(EMOJI_TOKEN, function(token){
+      if(isPunctEmoji(token)) return token;
+      var key = emojiKey(token);
+      if(seen[key]) return "";
+      seen[key] = true;
+      return token;
+    });
+  }
+
+  /* 絵文字は句点の代わりに文末へ。通常濃度は1文に1〜2個が基本のリズム。
+     話題が拾えたら話題絵文字を先頭に置き、顔絵文字は補助に回す。
+     2個目以降は毎回組み合わせを変えて、再生成で同じ並びにならないようにする。 */
+  function emojiCluster(o, kind, cap, exact, text){
+    if(o.emoji < 5) return "";
+    var count = [1,2,4][o.level];
+    if(o.emoji < 35) count = 1;
+    else if(o.emoji >= 90) count += 1;
+    if(cap) count = Math.min(count, cap);
+    var src = (text === undefined) ? (o._currentText || "") : text;
+    var topics = src ? matchTopics(src) : [];
+    if(count > 1 && !exact && !topics.length && chance(0.25)) count--;
+
+    var cand = [];
+    if(topics.length){
+      cand.push(topics[0][2][0]);
+      var otherHeads = [], genericHeads = [], ownRest = [], otherRest = [];
+      topics.forEach(function(t, idx){
+        if(idx === 0) ownRest = ownRest.concat(t[2].slice(1));
+        else if(GENERIC_TOPICS[t[0]]){ genericHeads.push(t[2][0]); otherRest = otherRest.concat(t[2].slice(1)); }
+        else { otherHeads.push(t[2][0]); otherRest = otherRest.concat(t[2].slice(1)); }
+      });
+      cand = cand.concat(shuffled(otherHeads), shuffled(ownRest),
+                         shuffled(genericHeads), shuffled(otherRest));
+      cand = cand.concat(shuffled(FACE_POOLS[kind] || FACE_POOLS.generic));
+      cand.push("✨", "🍀");
+    } else if(kind && kind !== "generic"){
+      var units = emojiUnits(kind, o);
+      cand = [units[0]].concat(shuffled(units.slice(1)));
+      cand = cand.concat(shuffled(FACE_POOLS[kind] || FACE_POOLS.generic));
+      cand.push("🍀");
+    } else {
+      cand = shuffled(FACE_POOLS.generic).concat(["🍀", "✨"]);
+    }
+
+    var out = [], seen = {};
+    for(var i = 0; i < cand.length && out.length < count; i++){
+      var key = emojiKey(cand[i]);
+      if(seen[key]) continue;
+      seen[key] = true;
+      if(claimEmoji(o, cand[i])) out.push(cand[i]);
+    }
+    return out.join("");
+  }
+  /* 顔文字が絵文字と同居すると世代感が出る */
+  var KAOMOJI = ["(^_^)","(^^;","(*^^*)","(^o^)/"];
+  function kaomojiMaybe(o, p){
+    return (o.emoji >= 20 && chance(p)) ? pick(KAOMOJI) : "";
+  }
+  function stripEmoji(s){
+    return s.replace(/‼️/g,"！").replace(/⁉️/g,"！？").replace(/❓/g,"？")
+            .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F]/gu, "");
+  }
+  function finalize(o, line){
+    if(o.emoji >= 5) return line;
+    line = stripEmoji(line);
+    KAOMOJI.forEach(function(k){ line = line.split(k).join(""); });
+    return line;
+  }
+
+  /* ---------- カタカナ化: 単語を丸ごとだけ。途中を切らない ---------- */
+  var WHOLE_WORDS = [
+    ["ありがとうね","アリガトウネ"],["ありがとう","アリガトウ"],
+    ["ごめんね","ゴメンネ"],["ごめん","ゴメン"],
+    ["一緒に","イッショに"],["一緒","イッショ"],
+    ["ご飯","ゴハン"],["ごはん","ゴハン"],
+    ["絶対に","ゼッタイに"],["絶対","ゼッタイ"],
+    ["ちょっと","チョット"],["もちろん","モチロン"],
+    ["大丈夫","ダイジョウブ"],["よろしく","ヨロシク"],["了解","リョウカイ"],
+    ["頑張って","ガンバッテ"],["がんばって","ガンバッテ"],
+    ["頑張ろう","ガンバロウ"],["がんばろう","ガンバロウ"],
+    ["すてき","ステキ"],["おじさん","オジサン"]
+  ];
+  /* 名詞に「お」を付ける（お写真・お仕事・お布団）。通常濃度以上だけ。 */
+  function oNounConvert(text, o){
+    if(o.level < 1) return text;
+    return text.replace(/(^|[^お])写真(?!家)/g, "$1お写真")
+               .replace(/(^|[^お])仕事(?!場)/g, "$1お仕事")
+               .replace(/(^|[^お])布団/g, "$1お布団");
+  }
+  function wholeWordConvert(text, o){
+    text = oNounConvert(text, o);
+    if(!useKata(o)) return text;
+    WHOLE_WORDS.forEach(function(pair){
+      text = text.split(pair[0]).join(pair[1]);
+    });
+    text = text.replace(/お疲れ様(?!です)/g, "オツカレサマ")
+               .replace(/お疲れさま(?!です)/g, "オツカレサマ")
+               .replace(/おつかれさま(?!です)/g, "オツカレサマ");
+    /* 自称はオジサンに（丸ごと置換） */
+    if(o.level >= 1){
+      text = text.replace(/(私|僕|俺)(は|も|が)/g, function(m, a, b){
+        return chance(0.65) ? "オジサン" + b : m;
+      });
+    }
+    return text;
+  }
+  /* テンプレート内の定型語をカタカナ設定に合わせて戻す */
+  var TEMPLATE_WORDS = [
+    ["ナンチャッテ","なんちゃって"],["ナンテネ","なんてね"],
+    ["オツカレサマ","おつかれさま"],["アリガトウ","ありがとう"],
+    ["ダイジョウブ","だいじょうぶ"],["オジサン","おじさん"],
+    ["ゴメン","ごめん"],["ヨロシク","よろしく"],["ステキ","すてき"],
+    ["ナサイ","なさい"],["サマ","さま"],["ガンバロ","がんばろ"]
+  ];
+  function applyTemplate(o, s){
+    s = s.replace(/\{ネ\}/g, kataPick(o,"ネ","ね"))
+         .replace(/\{ヨ\}/g, kataPick(o,"ヨ","よ"))
+         .replace(/\{カナ\}/g, kataPick(o,"カナ","かな"))
+         .replace(/\{ナ\}/g, kataPick(o,"ナ","な"));
+    if(!useKata(o)){
+      TEMPLATE_WORDS.forEach(function(pair){
+        s = s.split(pair[0]).join(pair[1]);
+      });
+    }
+    /* テンプレートの絵文字が使用済みなら落として減らす。
+       無関係な予備絵文字で埋め戻すと文脈がずれるし、重複の温床になる。 */
+    return dedupeClaimed(o, finalize(o, s));
+  }
+
+  /* ---------- 文の変換: 意味・時制・疑問かどうかは変えず、語尾だけおじさんに ---------- */
+  function splitSentences(text){
+    var parts = text.replace(/\r\n/g,"\n").split(/\n+/).join("。")
+      .match(/[^。！？!?]+[。！？!?]*/g) || [];
+    return parts.map(function(s){ return s.trim(); }).filter(function(s){ return s.length; });
+  }
+
+  function greetingKindByHour(h){
+    if(h >= 5 && h < 11) return "greetingMorning";
+    if(h >= 11 && h < 17) return "greetingDay";
+    return "greetingEvening";
+  }
+  /* 挨拶は全部カタカナ一辺倒にせず、「おはヨ〜」のように後半だけ
+     カタカナの定型も混ぜる（単語途中の継ぎ接ぎとは別の、定型句の形）。 */
+  function greetingPunct(o, word){
+    if(o.emoji < 5) return "！";
+    if(/〜$/.test(word)) return (o.level === 2 && chance(0.4)) ? "‼️" : "";
+    return o.level === 0 ? "！" : "‼️";
+  }
+  function greetingLine(o){
+    var h = new Date().getHours();
+    var word;
+    if(h >= 5 && h < 11)
+      word = kataPick(o, pick(["おはヨ〜","オッハー","オハヨウ"]),
+                         pick(["おはよ〜","おっはー","おはよう"]));
+    else if(h >= 11 && h < 17)
+      word = kataPick(o, pick(["ヤッホー","コンニチハ"]),
+                         pick(["やっほー","こんにちは"]));
+    else word = kataPick(o, "コンバンハ", "こんばんは");
+    return finalize(o, word + greetingPunct(o, word) +
+      emojiCluster(o, greetingKindByHour(h), o.level === 2 ? 3 : 2, true, ""));
+  }
+  function greetingFromWord(core, o){
+    var map = {
+      "おはようございます":[["おはヨ〜","オハヨウ"],["おはよ〜","おはよう"],"greetingMorning"],
+      "おはよう":[["おはヨ〜","オハヨウ"],["おはよ〜","おはよう"],"greetingMorning"],
+      "おっはー":[["オッハー","おはヨ〜"],["おっはー","おはよ〜"],"greetingMorning"],
+      "こんにちは":[["コンニチハ","ヤッホー"],["こんにちは","やっほー"],"greetingDay"],
+      "こんばんは":[["コンバンハ"],["こんばんは"],"greetingEvening"],
+      "やっほー":[["ヤッホー"],["やっほー"],greetingKindByHour(new Date().getHours())]
+    };
+    var m = map[core];
+    if(!m) return null;
+    var word = pick(useKata(o) ? m[0] : m[1]);
+    return finalize(o, word + greetingPunct(o, word) +
+      emojiCluster(o, m[2], o.level === 2 ? 3 : 2, true));
+  }
+
+  var NOUN_PREDICATE = /(楽しみ|大丈夫|ダイジョウブ|最高|素敵|ステキ|元気|大好き|好き|平気|心配|幸せ|残念|本当|無理|久しぶり)$/;
+  var VOLITIONAL = /(行こう|来よう|しよう|見よう|食べよう|寝よう|起きよう|会おう|話そう|飲もう|遊ぼう|買おう|作ろう|帰ろう|泳ごう|ガンバロウ|頑張ろう)$/;
+
+  function transformSentence(raw, o){
+    var type = "statement";
+    if(/[？?]$/.test(raw)) type = "question";
+    else if(/[！!]$/.test(raw)) type = "exclaim";
+    var core = raw.replace(/[。！？!?…]+$/,"").trim();
+    if(!core) return "";
+    /* 「お風呂はいった」は漢字で自然に。「入った」は入ったまま */
+    if(/風呂|湯船|温泉|銭湯|プール|海|部屋|家|店|会社|学校/.test(core) ||
+       /(に|へ|を)はい(った|って|る|り)/.test(core)){
+      core = core.replace(/はいった/g,"入った").replace(/はいって/g,"入って")
+                 .replace(/はいる/g,"入る").replace(/はいり/g,"入り");
+    }
+    o._currentText = core;
+    var ne = kataPick(o,"ネ","ね"), yo = kataPick(o,"ヨ","よ"),
+        kana = kataPick(o,"カナ","かな"), na = kataPick(o,"ナ","な");
+
+    var greet = greetingFromWord(core, o);
+    if(greet) return greet;
+    if(/^おやすみ(なさい)?$/.test(core)){
+      var sleepWord = kataPick(o, pick(["おやすみナサイ〜","オヤスミ"]),
+                                  pick(["おやすみなさい〜","おやすみ"]));
+      return finalize(o, sleepWord + greetingPunct(o, sleepWord) +
+        emojiCluster(o, "sleep", o.level === 2 ? 3 : 2, true));
+    }
+
+    /* 「こちらこそ」は感謝への返し。入力にあるときだけ、述語を補って残す */
+    if(/^こちらこそ[、,]?(ありがとう|アリガトウ)?(です|だよ|だね|ね|よ)?$/.test(core)){
+      return finalize(o, "こちらこそ、" + kataPick(o,"アリガトウ","ありがとう") + ne + "〜" +
+        emojiCluster(o, "thanks", null, true));
+    }
+
+    /* 感謝: 「ありがとうだヨ」は作らず「本当にアリガトウネ〜」に補う */
+    var tm = core.match(/^(.*?)(ありがとうございます|ありがとうございました|ありがとう|アリガトウ)(ね|よ)?$/);
+    if(tm){
+      var prefix = tm[1].replace(/[、,]$/,"");
+      if(/ございます|ございました/.test(tm[2])){
+        var polite = (!prefix || /^(本当に|ほんとうに)$/.test(prefix))
+          ? "本当に" + tm[2]
+          : prefix + "、本当に" + tm[2];
+        return finalize(o, polite + (o.level === 0 ? "！" : "‼️") + emojiCluster(o, "thanks", null, true));
+      }
+      var thanksWord = kataPick(o,"アリガトウ","ありがとう") + ne + "〜";
+      var thanksCore;
+      if(!prefix) thanksCore = "本当に" + thanksWord;
+      else if(/^(本当に|ほんとうに|すごく|とても)$/.test(prefix))
+        thanksCore = prefix.replace("ほんとうに","本当に") + thanksWord;
+      else thanksCore = prefix + "、本当に" + thanksWord;
+      return finalize(o, thanksCore + emojiCluster(o, "thanks", null, true));
+    }
+
+    /* 謝罪: 入力にあるときだけ変換する（勝手に謝らない） */
+    var am = core.match(/^(.*?)(ごめんなさい|ごめんね|ごめん|ゴメンね|ゴメン)(よ)?$/);
+    if(am){
+      var aPrefix = am[1].replace(/[、,]$/,"");
+      var apologyCore = (aPrefix ? aPrefix + "、" : "") + "本当に" +
+        kataPick(o,"ゴメン","ごめん") + ne + "〜";
+      return finalize(o, apologyCore + emojiCluster(o, "apology"));
+    }
+    if(/すみません$/.test(core)){
+      return finalize(o, core + (o.level === 0 ? "！" : "‼️") + emojiCluster(o, "apology", 2));
+    }
+
+    /* お疲れ様: 「仕事お疲れ様」→「仕事、オツカレサマ〜」 */
+    var om = core.match(/^(.*?)(お疲れ様です|お疲れさまです|おつかれさまです|お疲れ様|お疲れさま|おつかれさま|オツカレサマ)(ね|よ)?$/);
+    if(om){
+      if(/です$/.test(om[2])){
+        return finalize(o, core + (o.level === 0 ? "！" : "‼️") + emojiCluster(o, "otsukare", 2, true, ""));
+      }
+      var oPrefix = wholeWordConvert(om[1].replace(/[、,]$/,""), o);
+      var otsu = kataPick(o, pick(["おつかれサマ〜","オツカレサマ〜"]),
+                             "おつかれさま〜");
+      return finalize(o, (oPrefix ? oPrefix + "、" : "") + otsu +
+        (o.emoji < 5 ? "！" : "") + emojiCluster(o, "otsukare", 2, true, ""));
+    }
+
+    /* よろしく */
+    if(/よろしくお願い(します|致します)$/.test(core)){
+      return finalize(o, core + (o.level === 0 ? "！" : "‼️") + emojiCluster(o, "thanks", 2));
+    }
+    var ym = core.match(/^(.*?)よろしく(ね|よ)?$/);
+    if(ym){
+      var yPrefix = ym[1].replace(/[、,]$/,"");
+      return finalize(o, (yPrefix ? yPrefix + "、" : "") +
+        kataPick(o,"ヨロシク","よろしく") + ne + "〜" + emojiCluster(o, "thanks", 2));
+    }
+
+    /* おめでとう: 「おめでとうヨ」にはしない */
+    if(/おめでとう(ございます)?$/.test(core)){
+      return finalize(o, core + ne + "〜" +
+        emojiCluster(o, "celebration", null, true));
+    }
+
+    /* 了解: 短い返事はカタカナ＋親指 */
+    if(/^了解(です|しました)?$/.test(core)){
+      var okCore = /です|しました/.test(core) ? core : kataPick(o,"リョウカイ","了解");
+      return finalize(o, okCore + (o.level === 0 ? "！" : "‼️") +
+        emojiCluster(o, "ok", o.level === 2 ? 2 : 1, true, ""));
+    }
+
+    /* ここから定型の言い換え。前置きは文法を壊さない形でつなぐ */
+    function prefixJoin(prefix, phrase){
+      prefix = wholeWordConvert(prefix.replace(/[、,]$/,""), o);
+      if(!prefix) return phrase;
+      return /[はがもにへと]$/.test(prefix) ? prefix + phrase : prefix + "、" + phrase;
+    }
+    var tailPunct = o.emoji < 5 ? "！" : "";
+
+    /* 大丈夫？→ ダイジョウブ❓（カナは付けない） */
+    var dm = core.match(/^(.*?)(大丈夫|ダイジョウブ)$/);
+    if(dm && type === "question"){
+      return finalize(o, prefixJoin(dm[1], kataPick(o,"ダイジョウブ","だいじょうぶ")) +
+        (o.emoji < 5 ? "？" : "❓") + emojiCluster(o, "worry", 2, true));
+    }
+
+    /* おごります → ご馳走しちゃうヨ〜😎（〜しちゃうで少し得意げに） */
+    var gm = core.match(/^(.*?)(おごります|奢ります|ご馳走します|ごちそうします|ご馳走するよ|ご馳走するね|おごるよ|おごるね|おごる)$/);
+    if(gm && type !== "question"){
+      return finalize(o, prefixJoin(gm[1], "ご馳走しちゃう" + yo + "〜") +
+        tailPunct + emojiCluster(o, "treat", 2, true));
+    }
+
+    /* 気をつけてね → 気をつけるんだヨ（保護者目線） */
+    var km = core.match(/^(.*?)気をつけて(ね|よ)?$/);
+    if(km && type !== "question"){
+      return finalize(o, prefixJoin(km[1], "気をつけるんだ" + yo) +
+        tailPunct + emojiCluster(o, "care", 2, true));
+    }
+
+    /* がんばって → ファイトだヨ💪（応援は体育会系の言葉に） */
+    var fm = core.match(/^(.*?)(がんばって|頑張って)(ね|よ)?$/);
+    if(fm && type !== "question" && !/[をにへ]$/.test(fm[1].replace(/[、,]$/,""))){
+      return finalize(o, prefixJoin(fm[1], "ファイトだ" + yo) +
+        tailPunct + emojiCluster(o, "fight", 2, true));
+    }
+
+    /* すごいね → スゴイじゃないカ〜👏（少し古い言い回しで盛り上げる） */
+    var sm = core.match(/^(.*?)(すごい|凄い|偉い|えらい|偉すぎ)(ね|よ)?$/);
+    if(sm && type !== "question"){
+      var sugoiWord = /偉|えらい/.test(sm[2])
+        ? kataPick(o,"偉いじゃないカ〜","偉いじゃないか〜")
+        : kataPick(o,"スゴイじゃないカ〜","すごいじゃないか〜");
+      return finalize(o, prefixJoin(sm[1], sugoiWord) +
+        tailPunct + emojiCluster(o, "sugoi", 2, true));
+    }
+
+    /* 楽しみ（述語のときだけ丸ごとカタカナ。「楽しみにしてる」は触らない） */
+    var tm2 = core.match(/^(.*?)楽しみ(です|だね|だよ|ね|よ|だ)?$/);
+    if(tm2 && type !== "question"){
+      if(tm2[2] === "です"){
+        return finalize(o, core + (o.level === 0 ? "！" : "‼️") + emojiCluster(o, "fun"));
+      }
+      var end = (tm2[2] === "だよ" || tm2[2] === "よ") ? yo
+              : (tm2[2] === "だ") ? yo : ne;
+      return finalize(o, tm2[1] + kataPick(o,"タノシミ","楽しみ") + "だ" + end + "〜" +
+        (type === "exclaim" || chance(0.45) ? "‼️" : "") + emojiCluster(o, "fun"));
+    }
+
+    /* 誘いの「〜ませんか」は「〜ないカナ❓」にやわらかく。
+       知らない動詞は丁寧な疑問のまま残し、継ぎ接ぎを作らない。 */
+    var MASEN_NAI = {
+      "行き":"行かない","来":"来ない","し":"しない","見":"見ない",
+      "食べ":"食べない","飲み":"飲まない","会い":"会わない","買い":"買わない",
+      "遊び":"遊ばない","話し":"話さない","泳ぎ":"泳がない","帰り":"帰らない",
+      "撮り":"撮らない","聞き":"聞かない","読み":"読まない","作り":"作らない",
+      "乗り":"乗らない","歩き":"歩かない","入り":"入らない","出かけ":"出かけない"
+    };
+    core = core.replace(/(行き|来|し|見|食べ|飲み|会い|買い|遊び|話し|泳ぎ|帰り|撮り|聞き|読み|作り|乗り|歩き|入り|出かけ)ませんか$/,
+      function(m, stem){ return MASEN_NAI[stem]; });
+
+    core = wholeWordConvert(core, o);
+
+    /* 限界突破は読点を少し多めに（助詞の後ろだけ。文法は壊さない） */
+    if(o.level === 2 && core.length > 8 && core.indexOf("、") === -1 && chance(0.35)){
+      core = core.replace(/([はがも])(?=[^、])/, "$1、");
+    }
+
+    var kind = kindFor(core);
+    var punct = "";
+
+    if(type === "question"){
+      if(/(カナ|かな)$/.test(core)) core = core.replace(/(カナ|かな)$/, kana);
+      else if(/ませんか$/.test(core)){ /* 変換できない丁寧な誘いはそのまま */ }
+      else if(/(ですか|ますか|でしょうか|だろうか)$/.test(core)){ /* 丁寧な疑問はそのまま */ }
+      else if(/か$/.test(core)) core = core.slice(0,-1) + kana;
+      else if(/(た|る|い|ない)の$/.test(core)) core = core.slice(0,-1) + kana;
+      else if(/の$/.test(core)) core += kana;
+      else if(/だ$/.test(core)) core = core.slice(0,-1) + "なの" + kana;
+      else core += kana;
+      if(kind === "generic") kind = "invitation";
+      punct = (o.level === 2 && chance(0.2) &&
+               !/illness|worry|care|rest|apology/.test(kind)) ? "⁉️" : "❓";
+    } else {
+      if(/(た|だ|る|い|ない)の$/.test(core)){
+        var noBase = core.slice(0,-1);
+        core = noBase + (/(楽しかった|嬉しかった|良かった|よかった|美味しかった|おいしかった)$/.test(noBase) ? ne : yo);
+      }
+      else if(VOLITIONAL.test(core)) core += ne;
+      else if(/(だよね|ですよね|ますよね)$/.test(core))
+        core = core.replace(/よね$/, kataPick(o,"ヨネ","よね"));
+      else if(/(だね|ですね|ますね)$/.test(core)) core = core.slice(0,-1) + ne;
+      else if(/(だよ|ですよ|ますよ)$/.test(core)) core = core.slice(0,-1) + yo;
+      else if(/よね$/.test(core)) core = core.replace(/よね$/, kataPick(o,"ヨネ","よね"));
+      else if(/ね$/.test(core)) core = core.slice(0,-1) + ne;
+      else if(/よ$/.test(core)) core = core.slice(0,-1) + yo;
+      else if(/(い|だ|た|ない|たい)な$/.test(core)) core = core.slice(0,-1) + na;
+      else if(/ぞ$/.test(core)) core = core.slice(0,-1) + kataPick(o,"ゾ","ぞ");
+      else if(/(です|ます)$/.test(core)){ /* 丁寧な文は語尾を足さない */ }
+      else if(/だ$/.test(core)) core += yo;
+      else if(/だった$/.test(core)) core += (type === "exclaim" ? ne : yo);
+      else if(/た$/.test(core))
+        core += (type === "exclaim" ||
+          /(楽しかった|嬉しかった|良かった|よかった|美味しかった|おいしかった)$/.test(core)) ? ne : yo;
+      else if(/(ほしい|欲しい)$/.test(core)) core += na;
+      else if(/たい$/.test(core)) core += na;
+      else if(/(て|で)$/.test(core)) core += ne;
+      else if(/ない$/.test(core)) core += yo;
+      else if(/い$/.test(core)) core += ne;
+      else if(/(る|う|く|ぐ|す|つ|ぬ|ぶ|む)$/.test(core))
+        core += (o.level === 2 && chance(0.2)) ? kataPick(o,"ゾ","ぞ") : yo;
+      else if(NOUN_PREDICATE.test(core)) core += "だ" + (type === "exclaim" ? ne : yo);
+      /* それ以外の断片には述語を機械的に付けない */
+
+      if(/(ネ|ヨ|ナ|ね|よ|な)$/.test(core) && chance([0.3,0.7,0.9][o.level])) core += "〜";
+      if(type === "exclaim") punct = (o.level === 0 && chance(0.5)) ? "！" : "‼️";
+      else if(chance(/rest|care|worry|illness|apology/.test(kind) ? 0.1 : [0.15,0.45,0.6][o.level])) punct = "‼️";
+    }
+
+    var cluster = emojiCluster(o, kind);
+    if(!cluster && !punct) punct = "！";
+    var kao = (o.level === 2 && /fun|invitation|generic|celebration/.test(kind))
+      ? kaomojiMaybe(o, 0.12) : "";
+    return finalize(o, core + punct + cluster + kao);
+  }
+
+  /* ---------- 追加してよいのは挨拶・軽い気遣い・自分の近況・照れ隠しだけ ---------- */
+  /* 入力にない謝罪・返事の催促・約束・久しぶりは、テンプレートとして絶対に足さない */
+  function careLine(o, wholeText){
+    if(/体調|風邪|熱|痛い|具合|病院/.test(wholeText) && !/大丈夫|ダイジョウブ/.test(wholeText))
+      return applyTemplate(o, pick(["ダイジョウブ{カナ}❓🥺🍀","無理は禁物だ{ヨ}🍀😊"]));
+    if(/仕事|残業|会議|疲れ/.test(wholeText) && !/無理しないで|休んで|お疲れ|オツカレ/.test(wholeText))
+      return applyTemplate(o, "無理しないで{ネ}🍀😊");
+    if(/寒い/.test(wholeText) && !/寒くない|あったかく/.test(wholeText))
+      return applyTemplate(o, "あったかくして{ネ}🍀😊");
+    if(/暑い/.test(wholeText) && !/暑くない|水分/.test(wholeText))
+      return applyTemplate(o, "水分、しっかり取って{ネ}🍀😊");
+    /* 季節の気遣いは限界突破で、誘い・質問の流れのときだけ前置き付きで */
+    var h = new Date().getHours(), month = new Date().getMonth() + 1;
+    if(o.level === 2 && (h >= 17 || h < 5) &&
+       !/ありがとう|楽しかった|ごめん|仕事|疲れ|体調/.test(wholeText)){
+      if(month >= 11 || month <= 2)
+        return applyTemplate(o, "夜は冷えるけど、寒くない{カナ}❓🥶❄️");
+      if(month >= 6 && month <= 9)
+        return applyTemplate(o, "夜も暑いけど、ダイジョウブ{カナ}❓🥵💦");
+    }
+    return null;
+  }
+
+  function selfLine(o, wholeText){
+    /* 唐突な自分語りは話題に連動した具体例だけ。無関係な近況で流れを壊さない */
+    if(/釣|魚|海/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサンも釣りが大好きだ{ヨ}🎣😆",
+        "オジサンは最近、全然釣れてないんだ{ヨ}😅💦"]));
+    if(/ラーメン/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサン、行きつけのラーメン屋さんがあるんだ{ヨ}🍜😋",
+        "オジサンもラーメンが大好きだ{ヨ}🍜😋"]));
+    if(/映画/.test(wholeText))
+      return applyTemplate(o, "オジサンも映画が大好きだ{ヨ}🎬😆");
+    if(/ビール|お酒|飲みに行/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサン、行きつけのお店があるんだ{ヨ}🍺😎",
+        "オジサンも飲むのは大好きだ{ヨ}🍺😆"]));
+    if(/ご飯|食べ|美味しい|おいしい|寿司|焼肉|ランチ/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサン、行きつけのお店があるんだ{ヨ}😋✨",
+        "オジサンも美味しいものには目がないんだ{ヨ}😋✨"]));
+    if(/写真/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサンも若い頃はカメラが趣味だったんだ{ヨ}📸😎",
+        "オジサンも若い頃はカメラが趣味だった{ナ}〜(*^^*)"]));
+    if(/風邪|体調|具合|熱が|病院/.test(wholeText))
+      return applyTemplate(o, "オジサンも去年、風邪をこじらせて大変だった{ナ}〜😅💦");
+    if(/痛い|腰/.test(wholeText))
+      return applyTemplate(o, "オジサンも腰が痛くて{ネ}〜😅💦");
+    if(/おはよう|おっはー|朝/.test(wholeText))
+      return applyTemplate(o, pick([
+        "オジサンは今朝も早く起きて、散歩してきた{ヨ}🚶😆",
+        "オジサンは朝が早くて{ネ}〜☀️😄(^_^)"]));
+    return null;
+  }
+
+  /* 改行は少なめに。通常濃度は2〜3文を1段落にまとめたLINEらしい形で、
+     限界突破だけ1文ごとの改行多めにする。 */
+  function joinLines(lines, o){
+    if(o.level === 2) return lines.join("\n");
+    var paras = [], i = 0;
+    while(i < lines.length){
+      var rest = lines.length - i;
+      var size = rest <= 3 ? rest : (chance(0.5) ? 2 : 3);
+      paras.push(lines.slice(i, i + size).join(" "));
+      i += size;
+    }
+    return paras.join("\n");
+  }
+
+  /* ---------- 結びのバリエーション ---------- */
+  /* 発話の種類ごとに8種類以上、合計60種類以上を用意する。
+     ナンチャッテ／ナンテネは照れ隠し・汎用プールの中の少数派に留め、
+     結び全体の2割以下になるようにする。再生成では前回と同じ結びを出さない。 */
+  var CLOSINGS = {
+    invitation: [
+      "返事、待ってる{ネ}😉💕",
+      "お返事、待ってる{ヨ}😆👍",
+      "都合のいい日、教えて{ネ}📅😊",
+      "無理のない範囲で大丈夫だ{ヨ}🍀😊",
+      "一緒に行けたら嬉しい{ナ}〜😆✨",
+      "予定、確認してみて{ネ}🗓️😊",
+      "行けたらいい{ネ}〜🍀😊",
+      "気軽に返事して{ネ}😉🍀",
+      "ワクワクして待ってる{ヨ}🤩✨",
+      "ダメだったら遠慮なく言って{ネ}😊🍀"
+    ],
+    thanks: [
+      "本当に助かった{ヨ}🙏😊",
+      "感謝、感謝だ{ヨ}🙏✨",
+      "ありがたい限りだ{ヨ}😊🍀",
+      "お礼はまた今度させて{ネ}🍰😉",
+      "気持ちが嬉しかった{ヨ}😊💕",
+      "ほんとにアリガトウ{ネ}〜🙏😆",
+      "おかげで元気が出た{ヨ}💪😊",
+      "また何かあったら声かけて{ネ}😉🍀",
+      "今日はいい日になった{ヨ}☀️😊",
+      "恩に着る{ヨ}〜🙏😎"
+    ],
+    night: [
+      "ゆっくり休んで{ネ}🌙💤",
+      "いい夢見て{ネ}✨🌙",
+      "おやすみナサイ〜💤😴",
+      "今日もおつかれサマ〜🍵🌙",
+      "温かくして寝るんだ{ヨ}🛏️🍀",
+      "明日もいい日になりますように🍀⭐",
+      "夜更かしはほどほどに{ネ}😉🌙",
+      "ゆっくり湯船にでも浸かって{ネ}🛀🫧",
+      "布団に入って、のんびりして{ネ}🛏️😌",
+      "今日は早めに休もう{ネ}🌙😴"
+    ],
+    morning: [
+      "今日もファイトだ{ヨ}💪🔥",
+      "朝ごはん、ちゃんと食べるんだ{ヨ}🍙😊",
+      "いい一日になりますように☀️🍀",
+      "元気に行ってらっしゃい{ネ}👋😊",
+      "今日も無理せずいこう{ネ}🍀☀️",
+      "朝の空気、気持ちいい{ネ}〜🌈😄",
+      "水分補給も忘れずに{ネ}🥤☀️",
+      "笑顔でスタートだ{ヨ}😆✨",
+      "今日も応援してる{ヨ}📣😊",
+      "良い朝だ{ネ}〜☀️😄"
+    ],
+    report: [
+      "また連絡する{ネ}〜😉📱",
+      "明日もガンバロ〜💪😆",
+      "報告、以上だ{ヨ}😎✨",
+      "そんな感じだ{ヨ}〜😊🍀",
+      "近況報告でした〜😉✨",
+      "また何かあったら連絡する{ネ}📱😊",
+      "無理せずマイペースだ{ネ}🍀😊",
+      "明日もいい日だといい{ネ}☀️🍀",
+      "ゆっくり休む{ヨ}〜🍵😌",
+      "応援ヨロシク{ネ}〜📣😉"
+    ],
+    tease: [
+      "ナンチャッテ(笑)😝",
+      "ナンテネ(笑)😝✨",
+      "言い過ぎちゃった{カナ}😅💦",
+      "照れちゃう{ナ}〜😳💕",
+      "本気で言ってる{ヨ}😉💕",
+      "オジサン、嘘はつかない{ヨ}😎✨",
+      "つい本音が出ちゃった{ヨ}😅💦",
+      "褒めすぎ{カナ}❓😆👏",
+      "ドキドキしちゃう{ネ}💓😳",
+      "また褒めちゃう{ヨ}〜😉✨",
+      "オジサン、照れ屋なんだ{ヨ}😳💦",
+      "心から言ってる{ヨ}😊💕"
+    ],
+    apology: [
+      "怒ってない{カナ}🥺🍀",
+      "本当に反省してる{ヨ}🙇💦",
+      "許してくれる{カナ}🥺🙏",
+      "埋め合わせは必ずする{ヨ}💪🍰",
+      "次は気をつける{ヨ}💪😊",
+      "嫌いにならないで{ネ}🥺💕",
+      "仲直りしたい{ナ}〜🍀😊",
+      "反省文、書いちゃおう{カナ}📝😅",
+      "もう一度、ゴメン{ネ}🙏🥺",
+      "機嫌、直してくれる{カナ}🥺🍀"
+    ],
+    question: [
+      "教えて{ネ}😊🍀",
+      "どう思う{カナ}❓🤔",
+      "気になって眠れない{ヨ}〜🥺🌙",
+      "返事、楽しみにしてる{ネ}😉✨",
+      "分かったら連絡して{ネ}📱😊",
+      "オジサン、気になっちゃって{ネ}〜😅💦",
+      "答え、待ってる{ヨ}😆👍",
+      "よかったら教えて{ネ}🍀😊",
+      "どう{カナ}、どう{カナ}❓🤔✨",
+      "急がないから大丈夫だ{ヨ}🍀😊"
+    ],
+    care: [
+      "無理は禁物だ{ヨ}🍀😊",
+      "何かあったら言って{ネ}😉🍀",
+      "体に気をつけるんだ{ヨ}🍀💪",
+      "ゆっくり休むのが一番だ{ヨ}🍵😌",
+      "水分と栄養、しっかり{ネ}🥤🍙",
+      "オジサン、心配しちゃう{ヨ}🥺🍀",
+      "早めに休んで{ネ}🌙🍵",
+      "無理しないで{ネ}🍀😊",
+      "温かくして過ごして{ネ}🧣🍀",
+      "元気な顔、見せて{ネ}😊✨"
+    ],
+    work: [
+      "お互い、無理しないでいこう{ネ}🍀😊",
+      "今日はゆっくり休んで{ネ}🍵🌙",
+      "明日は定時で帰れるといい{ネ}🏠🍀",
+      "頑張りすぎは禁物だ{ヨ}🍀💪",
+      "おつかれサマ、ほんとに🍵😊",
+      "美味しいものでも食べて元気出して{ネ}🍜😋",
+      "早めに寝るんだ{ヨ}🌙😴",
+      "オジサンも応援してる{ヨ}📣😊",
+      "肩の力、抜いていこう{ネ}🍀😌",
+      "週末はのんびりしよう{ネ}🍵🌈"
+    ],
+    bath: [
+      "さっぱり、さっぱりだ{ヨ}〜🛀✨",
+      "湯冷めしないようにする{ヨ}♨️😌",
+      "温まって、眠くなってきた{ヨ}🥱💤",
+      "お風呂上がりの一杯が最高だ{ヨ}🥛😆",
+      "さっぱりして、いい気分だ{ヨ}✨😊",
+      "あとは寝るだけだ{ネ}〜😴🌙",
+      "湯冷めに気をつける{ヨ}♨️🍀",
+      "お肌、ツルツルだ{ヨ}〜✨😎",
+      "今日もおつかれサマ〜🍵🛀"
+    ],
+    generic: [
+      "ヨロシク{ネ}〜😉✨",
+      "応援してる{ヨ}📣😊",
+      "健康第一だ{ヨ}🍀💪",
+      "また連絡して{ネ}📱😉",
+      "いい一日を過ごして{ネ}☀️🍀",
+      "笑顔が一番だ{ヨ}😆✨",
+      "オジサンは味方だ{ヨ}😎👍",
+      "何かあったら相談して{ネ}🍀😊",
+      "マイペースでいこう{ネ}🍀😌",
+      "元気でいて{ネ}🍀😊",
+      "ナンテネ(笑)😝"
+    ]
+  };
+  function kataToHira(s){
+    return s.replace(/[\u30a1-\u30f6]/g, function(ch){
+      return String.fromCharCode(ch.charCodeAt(0) - 0x60);
+    });
+  }
+  /* 結びの「核」: 絵文字・後付けの照れ隠し（ナンチャッテ／ナンテネ）・
+     顔文字・句読点を除き、プレースホルダとカタカナ／ひらがなの表記ゆれを
+     そろえた本文。「応援ヨロシクネ〜📣😉」と
+     「応援ヨロシクネ〜📣😉ナンテネ(笑)(^o^)/」は同じ核として扱う。
+     結び自体が照れ隠しのとき（核が空になる場合）はそれ自体を核にする。 */
+  function closingCore(s){
+    s = String(s || "")
+      .replace(/\{ネ\}/g, "ね").replace(/\{ヨ\}/g, "よ")
+      .replace(/\{カナ\}/g, "かな").replace(/\{ナ\}/g, "な");
+    KAOMOJI.forEach(function(k){ s = s.split(k).join(""); });
+    s = s.replace(EMOJI_TOKEN, "").replace(/\(笑\)/g, "");
+    var withoutTease = s.replace(/(ナンチャッテ|ナンテネ|なんちゃって|なんてね)[〜、。！？\s]*$/, "");
+    if(withoutTease.replace(/[〜、。！？\s]/g, "")) s = withoutTease;
+    return kataToHira(s).replace(/[〜、。！？!?…・\s]/g, "");
+  }
+  function closingAlreadySaid(template, whole){
+    var core = closingCore(template);
+    if(core.length < 4) return false;
+    return closingCore(whole).indexOf(core.slice(0, 4)) !== -1;
+  }
+  /* 前回の結びは本文（_chosenClosingText）と核（_chosenClosingCore）の
+     両方を保持し、再生成では核が同じ候補を確実に除外する。
+     別テンプレートでも核が同じなら（今日もおつかれサマ、ナンテネ等）
+     同じ結びとみなす。候補が尽きても前回と同じ核には戻さず、
+     その場合は結び自体を付けない。絵文字が重ならない候補を優先し、
+     なければ重なる絵文字を落として減らす（applyTemplateが除去する）。 */
+  function pickClosing(o, categories, whole){
+    var pool = [];
+    categories.forEach(function(c){
+      (CLOSINGS[c] || []).forEach(function(t){
+        if(pool.indexOf(t) === -1) pool.push(t);
+      });
+    });
+    var avoidCore = o.avoidClosingCore ||
+      (o.avoidClosing ? closingCore(o.avoidClosing) : "");
+    var filtered = pool.filter(function(t){
+      return closingCore(t) !== avoidCore && t !== o.avoidClosing &&
+        !closingAlreadySaid(t, whole);
+    });
+    if(!filtered.length){
+      filtered = pool.filter(function(t){
+        return closingCore(t) !== avoidCore && t !== o.avoidClosing;
+      });
+    }
+    if(!filtered.length){
+      o._chosenClosing = "";
+      o._chosenClosingCore = "";
+      o._chosenClosingText = "";
+      return null;
+    }
+    var used = o._usedEmoji || {};
+    var fresh = filtered.filter(function(t){
+      return emojiTokens(t).every(function(e){
+        return isPunctEmoji(e) || !used[emojiKey(e)];
+      });
+    });
+    var someFresh = filtered.filter(function(t){
+      return emojiTokens(t).some(function(e){
+        return !isPunctEmoji(e) && !used[emojiKey(e)];
+      });
+    });
+    /* 絵文字が全部新しい結びを優先しつつ、候補をそこだけに絞らない。
+       絞りすぎると限界突破で結びの種類が数種類に痩せてしまう。
+       重なる絵文字はapplyTemplateが落として減らすので重複はしない。 */
+    var chosen = (fresh.length && chance(0.4)) ? pick(fresh)
+      : pick(someFresh.length ? someFresh : filtered);
+    o._chosenClosing = chosen;
+    var rendered = applyTemplate(o, chosen);
+    o._chosenClosingText = rendered;
+    o._chosenClosingCore = closingCore(rendered);
+    return rendered;
+  }
+  /* 限界突破の追い打ちも最後の1文になるので、結びと同じく核で前回を避ける */
+  function pickExtra(o, templates){
+    var filtered = templates.filter(function(t){
+      return closingCore(t) !== (o.avoidExtraCore || "");
+    });
+    if(!filtered.length) return null;
+    var rendered = applyTemplate(o, pick(filtered));
+    o._chosenExtraText = rendered;
+    o._chosenExtraCore = closingCore(rendered);
+    return rendered;
+  }
+
+  function convertOnce(text, o){
+    o._usedEmoji = {};
+    o._currentText = "";
+    o._chosenClosing = "";
+    o._chosenClosingCore = "";
+    o._chosenClosingText = "";
+    o._chosenExtraCore = "";
+    o._chosenExtraText = "";
+    /* 入力文と名前の絵文字を先に登録し、挨拶・本文・気遣い・自分語り・
+       結びの全ての文末付与で使用済みとして除外する */
+    o._inputEmojiAllowance = {};
+    o._inputEmojiSeen = {};
+    emojiTokens(text).forEach(function(t){
+      claimEmoji(o, t);
+      if(!isPunctEmoji(t)) o._inputEmojiAllowance[emojiKey(t)] = true;
+    });
+    if(o.name) emojiTokens(o.name).forEach(function(t){ claimEmoji(o, t); });
+    var sentences = splitSentences(text);
+    if(!sentences.length) return "";
+
+    /* 自分が感謝している流れで「こちらこそ」が出たら主客が逆転するので落とす */
+    var kept = [], ownThanksBefore = false;
+    sentences.forEach(function(s){
+      var core = s.replace(/[。！？!?…]+$/,"").trim();
+      var isKochira = /^こちらこそ/.test(core);
+      if(isKochira && ownThanksBefore &&
+         !/言ってくれて|言われて|もらって|感謝され/.test(text)) return;
+      kept.push(s);
+      if(/ありがとう|アリガトウ/.test(core) && !isKochira) ownThanksBefore = true;
+    });
+    if(!kept.length) kept = sentences;
+    var whole = kept.join("。");
+
+    var hasQuestion = kept.some(function(s){ return /[？?]$/.test(s); });
+    var invitation = hasQuestion ||
+      /(行こう|しよう|会おう|話そう|飲もう|食べよう|見よう)/.test(whole);
+    var concernQuestion = hasQuestion &&
+      /(大丈夫|体調|具合|寒くない|暑くない|風邪|熱|痛い)/.test(whole);
+    var thanksAct = /ありがとう|アリガトウ|助かった/.test(whole);
+    var funReport = /(楽しかった|嬉しかった|最高だった|良かった|よかった)/.test(whole);
+    var apologyAct = /ごめん|ゴメン|すみません|申し訳/.test(whole);
+    var complimentAct = /(可愛い|かわいい|カワイイ|素敵|ステキ|すてき|写真)/.test(whole);
+    var sleepAct = /(おやすみ|オヤスミ|寝る|眠い)/.test(whole);
+    var workCareAct = /(無理しないで|休んで|お疲れ|オツカレ)/.test(whole);
+    var workReport = /(仕事|残業|会議)/.test(whole) && /(疲れ|大変|ヘトヘト)/.test(whole);
+    var seriousAct = apologyAct || /(体調|風邪|病院|痛い)/.test(whole);
+    var lighthearted = !seriousAct && !workCareAct && !workReport;
+    var startsWithGreeting = /^(おはよう|こんにちは|こんばんは|やっほー|おっはー)/.test(kept[0]);
+    var startsWithApology = /^(ごめん|ゴメン|すみません|申し訳)/.test(kept[0]);
+    var morningGreetingAct = /^(おはよう|おっはー)/.test(kept[0]);
+    var greetingOnly = kept.length === 1 && startsWithGreeting;
+    var illnessAct = /(風邪|体調|具合|病院|熱が|痛い)/.test(whole);
+    var photoAct = /写真/.test(whole);
+    /* 誘いの質問と、ただの質問は結びを分ける */
+    var invitationQuestion = hasQuestion &&
+      /(行かない|来ない|しない|見ない|食べない|飲まない|会わない|遊ばない|話さない|泳がない|帰らない|撮らない|聞かない|読まない|作らない|乗らない|歩かない|入らない|出かけない|買わない|ませんか|どうかな|どうですか)/.test(whole);
+    var volitionalAct = /(行こう|しよう|会おう|話そう|飲もう|食べよう|見よう|来よう|遊ぼう|帰ろう)/.test(whole);
+    var plainQuestion = hasQuestion && !invitationQuestion && !concernQuestion;
+    var bathReport = /(風呂|入浴|湯船)/.test(whole) && !hasQuestion;
+    var reportAct = kept.some(function(x){
+      return /(た|だった|でした)(ね|よ)?[。！!]?$/.test(x.trim());
+    });
+
+    var lines = [];
+    if(!startsWithGreeting && !startsWithApology &&
+       chance([0.8,1,1][o.level])){
+      lines.push(greetingLine(o));
+    }
+
+    /* さじ加減: 絵文字＋カタカナ語尾を軸に、通常濃度では「過剰な気遣い」か
+       「唐突な自分語り」のどちらか一方だけを足す。全部入れると濃すぎる。
+       限界突破では両方入れてよい。 */
+    var selfUsed = false;
+    if(invitation && !thanksAct && !apologyAct && !concernQuestion){
+      /* 候補の評価では絵文字を登録しない。表示する文だけ登録する。
+         さもないと表示されない自分語りが🎣等を先取りし、
+         本文の文脈絵文字が消えてしまう。 */
+      var snap = snapshotEmoji(o);
+      var care = careLine(o, whole);
+      restoreEmoji(o, snap);
+      var self = o.level >= 1 ? selfLine(o, whole) : null;
+      restoreEmoji(o, snap);
+      var preLines = [];
+      if(o.level === 2){
+        if(care && chance(0.9)) preLines.push(care);
+        if(self && chance(0.7)){ preLines.push(self); selfUsed = true; }
+      } else if(o.level === 1){
+        if(care && self){
+          if(chance(0.85)){
+            if(chance(0.55)) preLines.push(care);
+            else { preLines.push(self); selfUsed = true; }
+          }
+        } else if(care && chance(0.65)) preLines.push(care);
+        else if(self && chance(0.5)){ preLines.push(self); selfUsed = true; }
+      } else if(care && chance(0.3)){
+        preLines.push(care);
+      }
+      preLines.forEach(function(line){
+        lines.push(dedupeClaimed(o, line));
+      });
+    }
+
+    kept.forEach(function(s){
+      var t = dedupeBodyEmoji(o, transformSentence(s, o));
+      if(t) lines.push(t);
+    });
+
+    /* 締めは発話行為に合うカテゴリから選ぶ。合うものがなければ無理に足さない。
+       入力にない褒め言葉・謝罪・催促は、カテゴリが合わない限り出てこない。 */
+    var closing = null, closingCats = null;
+    var h = new Date().getHours();
+    var evening = (h >= 17 || h < 5);
+    if(concernQuestion){
+      if(!workCareAct) closingCats = ["care"];
+    } else if(invitationQuestion || volitionalAct){
+      closingCats = ["invitation"];
+    } else if(plainQuestion){
+      closingCats = ["question"];
+    } else if(apologyAct){
+      closingCats = ["apology"];
+    } else if(bathReport){
+      closingCats = evening ? ["bath","night"] : ["bath","report"];
+    } else if(sleepAct){
+      closingCats = ["night"];
+    } else if(thanksAct){
+      if(!workCareAct) closingCats = evening ? ["thanks","night"] : ["thanks","generic"];
+    } else if(complimentAct){
+      closingCats = ["tease"];
+    } else if(workReport && !workCareAct){
+      closingCats = ["work","care"];
+    } else if(workCareAct){
+      closingCats = ["care"];
+    } else if(funReport){
+      closingCats = evening ? ["report","night"] : ["report","generic"];
+    } else if(morningGreetingAct){
+      closingCats = ["morning"];
+    } else if(greetingOnly && /^こんばんは/.test(kept[0])){
+      closingCats = ["night"];
+    } else if(greetingOnly){
+      closingCats = ["question","generic"];
+    } else if(reportAct){
+      closingCats = evening ? ["report","night"] : ["report","generic"];
+    } else if(lighthearted){
+      closingCats = ["generic"];
+    }
+    /* 体調・写真・朝の流れでは、話題に連動した自分語りを締めの前に置く。
+       表示しない候補の絵文字登録は巻き戻す。 */
+    if(!selfUsed && o.level >= 1 && !thanksAct && !apologyAct && !sleepAct &&
+       (illnessAct || photoAct || morningGreetingAct)){
+      var postSnap = snapshotEmoji(o);
+      var postSelf = selfLine(o, whole);
+      if(postSelf && chance(o.level === 2 ? 0.8 : 0.55)){
+        lines.push(postSelf);
+        selfUsed = true;
+      } else {
+        restoreEmoji(o, postSnap);
+      }
+    }
+
+    /* 結びは表示順どおり最後に選ぶ。付けるかどうかを先に決め、
+       付けない結びの絵文字が登録簿を汚さないようにする。 */
+    if(closingCats && chance([0.7,1,1][o.level]))
+      closing = pickClosing(o, closingCats, whole);
+
+    if(closing){
+      /* 照れ隠しの付け足しはたまにだけ。毎回付けると一辺倒になる */
+      if(lighthearted && closingCats &&
+         closingCats.some(function(c){
+           return ["invitation","thanks","tease","generic","report"].indexOf(c) !== -1;
+         }) &&
+         !/ナンチャッテ|ナンテネ|なんちゃって|なんてね/.test(whole) &&
+         !/ナンチャッテ|ナンテネ/.test(closing) &&
+         chance([0,0.04,0.06][o.level])){
+        closing += applyTemplate(o, pick(["ナンチャッテ(笑)","ナンテネ(笑)"])) +
+          kaomojiMaybe(o, o.level === 2 ? 0.5 : 0.25);
+      }
+      /* 照れ隠し・顔文字を付けた最終形を前回の結び本文として保持する。
+         核は付加部分を除いて数えるので、次回は同じ核を確実に避けられる。 */
+      o._chosenClosingText = closing;
+      o._chosenClosingCore = closingCore(closing);
+      lines.push(closing);
+    } else {
+      closing = null;
+      o._chosenClosing = "";
+      o._chosenClosingCore = "";
+      o._chosenClosingText = "";
+    }
+
+    /* 限界突破の追い打ちも、流れに合うときだけ */
+    var extra = null;
+    if(o.level === 2 && chance(0.55)){
+      if(invitation && !concernQuestion)
+        extra = pickExtra(o, [
+          "お返事まだ{カナ}❓😅💦",
+          "しつこかったらゴメン{ネ}😅💦",
+          "オジサン、待つの得意だ{ヨ}😎✨"]);
+      else if(thanksAct || funReport || complimentAct)
+        extra = pickExtra(o, [
+          "しつこい{カナ}❓😅💦",
+          "つい長くなっちゃった{ヨ}😅💦",
+          "オジサン、話が長くてゴメン{ネ}🙏😅"]);
+      if(extra) lines.push(extra);
+    }
+
+    if(o.level === 2 && lines.length >= 5 && chance(0.35)){
+      lines.splice(lines.length - 1, 0, "");   /* 改行多め */
+    }
+
+    /* 名前呼び: 冒頭1回＋（限界突破なら）締め1回まで */
+    var openingCall = nameCall(o, false);
+    if(openingCall && lines.length){
+      for(var i = 0; i < lines.length; i++){
+        if(lines[i]){ lines[i] = openingCall + "、" + lines[i]; break; }
+      }
+    }
+    var closingCall = nameCall(o, true);
+    if(closingCall && openingCall){
+      /* 名前に絵文字があっても冒頭と締めで繰り返さない */
+      closingCall = closingCall.replace(EMOJI_TOKEN, function(token){
+        return isPunctEmoji(token) ? token : "";
+      });
+    }
+    if(closingCall && (closing || extra)){
+      for(var j = lines.length - 1; j >= 0; j--){
+        if(lines[j]){ lines[j] = closingCall + "、" + lines[j]; break; }
+      }
+    }
+    return dedupeMessageEmoji(joinLines(lines, o));
+  }
+
+  /* 再生成では前回と同じ結び（核）・同じ絵文字の組み合わせを連続で出さない。
+     結びの核はpickClosing側で候補から除外済みだが、ここでも二重に確認する。 */
+  function convert(text, o){
+    var result = "", attempts = 0;
+    do{
+      result = convertOnce(text, o);
+      attempts++;
+      o._chosenEmojiSig = emojiTokens(result).filter(function(t){
+        return !isPunctEmoji(t);
+      }).join("");
+    }while(attempts < 6 &&
+      ((o.avoidClosing && o._chosenClosing === o.avoidClosing) ||
+       (o.avoidClosingCore && o._chosenClosingCore === o.avoidClosingCore) ||
+       (o.avoidExtraCore && o._chosenExtraCore === o.avoidExtraCore) ||
+       (o.avoidEmojiSig && o._chosenEmojiSig === o.avoidEmojiSig)));
+    return result;
+  }
+
+  /* ---------- 濃度メーター: 設定ではなく、実際の出力の要素で数える ---------- */
+  function scoreResult(result, o){
+    if(!result) return 0;
+    var emoji = (result.match(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]/gu) || []).length;
+    var kata = (result.match(/[\u30a0-\u30ff]/g) || []).length;
+    var laugh = (result.match(/\(笑\)/g) || []).length;
+    var punct = (result.match(/‼|❓|⁉/g) || []).length;
+    var endings = (result.match(/(ネ|ヨ|カナ)(〜|‼️|❓|⁉️|[\u{1F300}-\u{1FAFF}])/gu) || []).length;
+    var nanchatte = (result.match(/ナンチャッテ|なんちゃって|ナンテネ|なんてね/g) || []).length;
+    var waves = (result.match(/〜/g) || []).length;
+    var kaomoji = KAOMOJI.reduce(function(n, k){
+      return n + result.split(k).length - 1;
+    }, 0);
+    var lineCount = result.split(/[\n ]+/).filter(function(s){ return s.trim(); }).length;
+    var nameCalls = 0;
+    if(o.name){
+      var idx = 0;
+      while((idx = result.indexOf(o.name, idx)) !== -1){ nameCalls++; idx += o.name.length; }
+    }
+    var s = Math.min(emoji,16) * 1.7
+          + Math.min(kata,45) * 0.5
+          + Math.min(laugh,2) * 7
+          + Math.min(punct,6) * 2
+          + Math.min(endings,6) * 2
+          + Math.min(nameCalls,2) * 5
+          + Math.min(nanchatte,1) * 6
+          + Math.min(waves,6) * 1
+          + Math.min(kaomoji,2) * 3
+          + Math.min(lineCount,6) * 1;
+    return Math.max(3, Math.min(100, Math.round(s)));
+  }
+  /*PURE_END*/
+
+  /* ---------- elements ---------- */
+  var inputText = document.getElementById("inputText");
+  var charCount = document.getElementById("charCount");
+  var output = document.getElementById("output");
+  var convertBtn = document.getElementById("convertBtn");
+  var copyBtn = document.getElementById("copyBtn");
+  var regenBtn = document.getElementById("regenBtn");
+  var emojiRange = document.getElementById("emojiRange");
+  var kataRange = document.getElementById("kataRange");
+  var nameRange = document.getElementById("nameRange");
+  var nameInput = document.getElementById("nameInput");
+  var densityBtns = Array.prototype.slice.call(document.querySelectorAll(".density button"));
+  var suffixBtns = Array.prototype.slice.call(document.querySelectorAll(".suffix button"));
+
+  /* marquee */
+  var phrases = ["おはヨ〜☀️😃","オッハー‼️","ナンチャッテ(笑)","返事、待ってるネ😉💕","おつかれサマ〜🍵😊","ファイトだヨ💪✨","無理しないでネ🍀","おやすみナサイ〜🌙💤","さっぱりしたヨ〜🛀🫧","お風呂上がりの一杯🥛😆"];
+  var track = document.getElementById("marqueeTrack");
+  var seq = phrases.map(function(p){ return "<span>"+p+"</span>"; }).join("");
+  track.innerHTML = seq + seq;
+
+  /* example chips */
+  var examples = [
+    "明日、釣りに行かない？楽しみだね。",
+    "今日はありがとう。すごく楽しかったね。",
+    "仕事お疲れ様。無理しないで、ゆっくり休んでね。",
+    "ご飯食べた？今度一緒にラーメン行こう。",
+    "写真見たよ。すごく可愛いね。",
+    "週末、映画でも見に行かない？",
+    "もうお風呂入った。さっぱりした。",
+    "風邪ひいちゃった。今日は早く寝るね。"
+  ];
+  var exWrap = document.getElementById("examples");
+  examples.forEach(function(ex){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip";
+    b.textContent = ex.length > 16 ? ex.slice(0,16) + "…" : ex;
+    b.title = ex;
+    b.addEventListener("click", function(){
+      inputText.value = ex;
+      updateCount();
+      generate();
+      inputText.focus();
+    });
+    exWrap.appendChild(b);
+  });
+
+  /* ---------- state ---------- */
+  var PRESETS = [
+    { emoji:25, kata:30, name:20 },    /* 軽め */
+    { emoji:60, kata:75, name:55 },    /* 通常 */
+    { emoji:100, kata:100, name:100 }  /* 限界突破 */
+  ];
+  var level = 1;
+  var suffix = "チャン";
+  var currentText = "";
+  /* 前回の結びはテンプレート・本文・核の3つを保持する。
+     結びが付かなかった回でも上書きせず、次に結びが付くときに
+     前回表示された結びと同じ核を避け続ける。 */
+  var lastClosing = "";
+  var lastClosingCore = "";
+  var lastClosingText = "";
+  var lastExtraCore = "";
+  var lastExtraText = "";
+  var lastEmojiSig = "";
+
+  function opts(){
+    return {
+      level: level,
+      emoji: +emojiRange.value,
+      kata: +kataRange.value,
+      nameFreq: +nameRange.value,
+      name: nameInput.value.trim(),
+      suffix: suffix,
+      avoidClosing: lastClosing,
+      avoidClosingCore: lastClosingCore,
+      avoidClosingText: lastClosingText,
+      avoidExtraCore: lastExtraCore,
+      avoidEmojiSig: lastEmojiSig
+    };
+  }
+
+  /* ---------- meter & stats ---------- */
+  function countEmoji(str){
+    var m = str.match(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F]/gu) || [];
+    return m.filter(function(c){ return c !== "\uFE0F"; }).length;
+  }
+  function renderMeta(o, result){
+    var pct = scoreResult(result, o);
+    document.getElementById("meterPct").textContent = pct + "%";
+    document.getElementById("meterFill").style.width = pct + "%";
+    var label = pct < 30 ? "ほんのりおじさんの香り…🌱"
+      : pct < 52 ? "しっかりおじさん。でもまだ理性あり😄"
+      : pct < 70 ? "かなり濃い。絵文字が止まらない‼️"
+      : pct < 85 ? "危険水域。送信前に一呼吸おこう💦"
+      : "限界突破‼️オジサン、全開だヨ〜😆💕✨";
+    document.getElementById("meterLabel").textContent = label;
+
+    var kataCount = (result.match(/[\u30a0-\u30ff]/g) || []).length;
+    var laughCount = (result.match(/\(笑\)/g) || []).length;
+    var callCount = 0;
+    if(o.name){
+      var idx = 0;
+      while((idx = result.indexOf(o.name, idx)) !== -1){ callCount++; idx += o.name.length; }
+    }
+    var stats = [
+      "絵文字 " + countEmoji(result) + "個",
+      "カタカナ " + kataCount + "文字",
+      "(笑) " + laughCount + "回"
+    ];
+    var kaoCount = ["(^_^)","(^^;","(*^^*)","(^o^)/"].reduce(function(n, k){
+      return n + result.split(k).length - 1;
+    }, 0);
+    if(kaoCount) stats.push("顔文字 " + kaoCount + "個");
+    if(o.name) stats.push("名前呼び " + callCount + "回");
+    document.getElementById("stats").innerHTML = stats.map(function(s){
+      return '<span class="stat">' + s + "</span>";
+    }).join("");
+  }
+
+  /* ---------- generate ---------- */
+  function generate(){
+    var text = inputText.value.trim();
+    var o = opts();
+    if(!text){
+      currentText = "";
+      output.textContent = "まずは左（上）の欄に、普通の文章を入れてネ😉✨";
+      output.classList.add("empty");
+      copyBtn.disabled = true; regenBtn.disabled = true; convertBtn.disabled = true;
+      document.getElementById("meterPct").textContent = "0%";
+      document.getElementById("meterFill").style.width = "0%";
+      document.getElementById("meterLabel").textContent = "オジサンは待機中だヨ…👴";
+      document.getElementById("stats").innerHTML = "";
+      return;
+    }
+    copyBtn.disabled = false; regenBtn.disabled = false; convertBtn.disabled = false;
+    currentText = convert(text, o);
+    if(o._chosenClosingCore){
+      lastClosing = o._chosenClosing || "";
+      lastClosingCore = o._chosenClosingCore;
+      lastClosingText = o._chosenClosingText || "";
+    }
+    if(o._chosenExtraCore){
+      lastExtraCore = o._chosenExtraCore;
+      lastExtraText = o._chosenExtraText || "";
+    }
+    lastEmojiSig = o._chosenEmojiSig || "";
+    output.textContent = currentText;
+    output.classList.remove("empty");
+    output.classList.remove("pop");
+    void output.offsetWidth;
+    output.classList.add("pop");
+    var now = new Date();
+    document.getElementById("msgTime").textContent =
+      now.getHours() + ":" + ("0" + now.getMinutes()).slice(-2);
+    renderMeta(o, currentText);
+    resetCopyBtn();
+  }
+
+  /* ---------- controls ---------- */
+  function sliderLabel(v, words){
+    if(v < 5) return words[0];
+    if(v < 35) return words[1];
+    if(v < 65) return words[2];
+    if(v < 90) return words[3];
+    return words[4];
+  }
+  function refreshSliderLabels(){
+    document.getElementById("emojiVal").textContent =
+      sliderLabel(+emojiRange.value, ["なし","ちょっぴり","ほどほど","多め","大洪水‼️"]) + " " + emojiRange.value;
+    document.getElementById("kataVal").textContent =
+      (+kataRange.value < 40 ? "ひらがな語尾" : "語尾カタカナ統一‼️") + " " + kataRange.value;
+    var nameV = +nameRange.value;
+    document.getElementById("nameVal").textContent =
+      (nameV < 10 ? "呼ばない" : nameV < 60 ? "冒頭で1回" : "冒頭＋限界突破の締め") + " " + nameV;
+  }
+  function setLevel(lv, applyPreset){
+    level = lv;
+    densityBtns.forEach(function(b){
+      b.setAttribute("aria-pressed", String(+b.dataset.level === lv));
+    });
+    if(applyPreset){
+      emojiRange.value = PRESETS[lv].emoji;
+      kataRange.value = PRESETS[lv].kata;
+      nameRange.value = PRESETS[lv].name;
+    }
+    refreshSliderLabels();
+  }
+  densityBtns.forEach(function(b){
+    b.addEventListener("click", function(){
+      setLevel(+b.dataset.level, true);
+      generate();
+    });
+  });
+  suffixBtns.forEach(function(b){
+    b.addEventListener("click", function(){
+      suffix = b.dataset.suffix;
+      suffixBtns.forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+      generate();
+    });
+  });
+
+  var debounce = null;
+  function scheduleGenerate(){
+    clearTimeout(debounce);
+    debounce = setTimeout(generate, 220);
+  }
+  [emojiRange, kataRange, nameRange].forEach(function(r){
+    r.addEventListener("input", function(){
+      densityBtns.forEach(function(b){ b.setAttribute("aria-pressed", "false"); });
+      refreshSliderLabels();
+      scheduleGenerate();
+    });
+  });
+  nameInput.addEventListener("input", scheduleGenerate);
+
+  function updateCount(){
+    charCount.textContent = inputText.value.length;
+    convertBtn.disabled = !inputText.value.trim();
+  }
+  inputText.addEventListener("input", updateCount);
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    inputText.value = "";
+    updateCount();
+    generate();
+    inputText.focus();
+  });
+
+  convertBtn.addEventListener("click", generate);
+  regenBtn.addEventListener("click", generate);
+
+  /* ---------- copy ---------- */
+  var copyTimer = null;
+  function resetCopyBtn(){
+    copyBtn.textContent = "コピーする📋";
+    copyBtn.classList.remove("done");
+  }
+  function copied(){
+    copyBtn.textContent = "コピーしたヨ‼️😆";
+    copyBtn.classList.add("done");
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(resetCopyBtn, 2200);
+  }
+  copyBtn.addEventListener("click", function(){
+    if(!currentText) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(currentText).then(copied, function(){ fallbackCopy(); });
+    } else {
+      fallbackCopy();
+    }
+  });
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = currentText;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); copied(); }
+    catch(e){ copyBtn.textContent = "コピーできなかった💦"; }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- init ---------- */
+  setLevel(1, true);
+  updateCount();
+  generate();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
